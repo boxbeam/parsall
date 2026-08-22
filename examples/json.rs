@@ -28,47 +28,22 @@ parser_fns! {
 
     Digits(('0'..='9').rep(Ignore));
 
-    Int(("-".opt(), Digits).slice().try_map(str::parse).map(JSONValue::Int)) -> JSONValue, JSONError;
-    Float(("-".opt(), Digits, ".", Digits).slice().try_map(str::parse).map(JSONValue::Float)) -> JSONValue, JSONError;
+    Int(("-".opt(), Digits).slice().try_map(str::parse).map(JSONValue::Int)) -> JSONValue;
+    Float(("-".opt(), Digits, ".", Digits).slice().try_map(str::parse).map(JSONValue::Float)) -> JSONValue;
 
     Bool(pmatch!{
         "true" => JSONValue::Bool(true),
         "false" => JSONValue::Bool(false),
     }) -> JSONValue;
 
-    List(Value.delim_by(",".pad(sep), ToVec).opt_default().pad(sep).wrapped("[", "]").map(JSONValue::List)) -> JSONValue, JSONError;
+    List(Value.delim_by(",".pad(sep), ToVec).opt_default().pad(sep).wrapped("[", "]").map(JSONValue::List)) -> JSONValue;
 
     MapEntry((Str, ":".pad(sep), Value)) -> (String, JSONValue), JSONError;
-    Map(MapEntry.delim_by(",".pad(sep), collect()).opt_default().map(JSONValue::Map).pad(sep).wrapped("{", "}")) -> JSONValue, JSONError;
+    Map(MapEntry.delim_by(",".pad(sep), collect()).opt_default().map(JSONValue::Map).pad(sep).wrapped("{", "}")) -> JSONValue;
 
-    pub Value(List.or(Map).or(Bool).or(Float).or(Int).or(Null).or(Str.map(JSONValue::String))) -> JSONValue, JSONError;
-}
-
-#[derive(Debug)]
-enum JSONError {
-    Int(ParseIntError),
-    Float(ParseFloatError),
-    Parse(ParseError),
-}
-
-impl From<ParseIntError> for JSONError {
-    fn from(value: ParseIntError) -> Self {
-        JSONError::Int(value)
-    }
-}
-
-impl From<ParseFloatError> for JSONError {
-    fn from(value: ParseFloatError) -> Self {
-        JSONError::Float(value)
-    }
-}
-
-impl From<ParseError> for JSONError {
-    fn from(value: ParseError) -> Self {
-        JSONError::Parse(value)
-    }
+    pub Value(List.or(Map).or(Bool).or(Float).or(Int).or(Null).or(Str.map(JSONValue::String))) -> JSONValue;
 }
 
 fn main() {
-    Parser::<JSONError>::repl(Value)
+    Parser::repl(Int)
 }

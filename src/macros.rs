@@ -90,21 +90,21 @@ macro_rules! parser_fn {
         #[allow(non_camel_case_types)]
         struct $name;
 
-        impl<E> Parser<E, ()> for $name where E: From<$crate::err_type!($($err_ret)?)> {
+        impl Parser<()> for $name {
             type Output<'a> = $ret;
             type Kind = Keep;
 
             fn parse<'a>(
                 &mut self,
                 input: $crate::Input<'a>,
-                errs: impl $crate::error::ErrorHandler<E>,
+                errs: impl $crate::error::ErrorHandler,
                 ctx: &mut (),
             ) -> ParserResult<$ret> {
-                let (__len, val) = Parser::<$crate::err_type!($($err_ret)?), _>::parse(&mut $crate::map_or_try_map!(
+                let (__len, val) = Parser::parse(&mut $crate::map_or_try_map!(
                     $($err_ret)? |
                     $crate::p!($($crate::not_drop!($parser $(, $match_name)?)),*) ;
                     $crate::names_pattern!($($($match_name ,)?)*) => $block
-                ), input, |e, r| errs.error(e, r), ctx)?;
+                ), input, errs, ctx)?;
                 Some((__len, val))
             }
         }
@@ -113,17 +113,17 @@ macro_rules! parser_fn {
         #[allow(non_camel_case_types)]
         $vis struct $name;
 
-        impl<E> Parser<E, ()> for $name where E: From<$crate::err_type!($($($err_ret)?)?)> {
+        impl Parser<()> for $name {
             type Output<'a> = $crate::ret_type!($($ret)?);
             type Kind = $crate::keep_type!($($ret)?);
 
             fn parse<'a>(
                 &mut self,
                 input: $crate::Input<'a>,
-                errs: impl $crate::error::ErrorHandler<E>,
+                errs: impl $crate::error::ErrorHandler,
                 ctx: &mut (),
             ) -> ParserResult<$crate::ret_type!($($ret)?)> {
-                let (__len, val) = Parser::<$crate::err_type!($($($err_ret)?)?), _>::parse(&mut $crate::p!($($parser),*), input, move |e, r| errs.error(e, r), ctx)?;
+                let (__len, val) = Parser::parse(&mut $crate::p!($($parser),*), input, errs, ctx)?;
                 Some((__len, val))
             }
         }

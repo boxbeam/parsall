@@ -1,10 +1,10 @@
-use crate::{output::ChainMode, prelude::Parser};
+use crate::{output::OutputMode, prelude::Parser};
 
 struct MutRefParser<'a, P>(&'a mut P);
 
-impl<'a, P, E, C> Parser<E, C> for MutRefParser<'a, P>
+impl<'a, P, C> Parser<C> for MutRefParser<'a, P>
 where
-    P: Parser<E, C>,
+    P: Parser<C>,
 {
     type Output<'b> = P::Output<'b>;
 
@@ -13,7 +13,7 @@ where
     fn parse<'b>(
         &mut self,
         input: crate::Input<'b>,
-        errs: impl crate::prelude::ErrorHandler<E>,
+        errs: impl crate::prelude::ErrorHandler,
         ctx: crate::Context<C>,
     ) -> crate::ParserResult<Self::Output<'b>> {
         self.0.parse(input, errs, ctx)
@@ -22,12 +22,12 @@ where
 
 macro_rules! chain_type {
     ($lt:lifetime, $ty:ty) => { <$ty>::Output<$lt> };
-    ($lt:lifetime, $l:ty, $($rest:ty),+) => { <<$l>::Kind as ChainMode>::Output<chain_kind!($($rest),+), <$l>::Output<$lt>, chain_type!($lt, $($rest),+)> };
+    ($lt:lifetime, $l:ty, $($rest:ty),+) => { <<$l>::Kind as OutputMode>::Output<chain_kind!($($rest),+), <$l>::Output<$lt>, chain_type!($lt, $($rest),+)> };
 }
 
 macro_rules! chain_kind {
     ($ty:ty) => { <$ty>::Kind };
-    ($ty:ty, $($rest:ty),+) => { <<$ty>::Kind as ChainMode>::NextKind<chain_kind!($($rest),+)> }
+    ($ty:ty, $($rest:ty),+) => { <<$ty>::Kind as OutputMode>::NextMode<chain_kind!($($rest),+)> }
 }
 
 macro_rules! chain_parser {
@@ -39,9 +39,9 @@ macro_rules! chain_parser {
 
 macro_rules! impl_parser_tuple {
     ($($p:ident),+ ; $name:ident = $($expr:expr),+) => {
-        impl<Err, Ctx, $($p),+> Parser<Err, Ctx> for ($($p),+)
+        impl<Ctx, $($p),+> Parser<Ctx> for ($($p),+)
         where
-            $($p: Parser<Err, Ctx>),+
+            $($p: Parser<Ctx>),+
         {
             type Output<'a> = chain_type!('a, $($p),+);
             type Kind = chain_kind!($($p),+);
@@ -49,7 +49,7 @@ macro_rules! impl_parser_tuple {
             fn parse<'a>(
                 &mut self,
                 input: crate::Input<'a>,
-                errs: impl crate::prelude::ErrorHandler<Err>,
+                errs: impl crate::prelude::ErrorHandler,
                 ctx: crate::Context<Ctx>,
             ) -> crate::ParserResult<Self::Output<'a>> {
                 let $name = self;

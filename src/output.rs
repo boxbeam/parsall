@@ -4,7 +4,7 @@ pub struct ToVec;
 
 pub trait Collector<T> {
     type Container: Default;
-    type Kind: ChainMode;
+    type Kind: OutputMode;
 
     fn consume(&self, container: &mut Self::Container, elem: T);
 }
@@ -91,7 +91,7 @@ impl<T> Collector<T> for Ignore {
 
 pub trait DelimitedCollector<T, D> {
     type Container;
-    type Kind: ChainMode;
+    type Kind: OutputMode;
     fn from(&self, elem: T) -> Self::Container;
     fn consume(&mut self, container: Self::Container, delim: D, elem: T) -> Self::Container;
 }
@@ -182,26 +182,26 @@ impl OptionalOutput for Ignore {
 pub struct Ignore;
 pub struct Keep;
 
-pub trait ChainMode {
-    type Output<Next: ChainMode, L, R>;
-    type NextKind<Next: ChainMode>: ChainMode;
-    fn chain<M: ChainMode, L, R>(l: L, r: R) -> Self::Output<M, L, R>;
+pub trait OutputMode {
+    type Output<Next: OutputMode, L, R>;
+    type NextMode<Next: OutputMode>: OutputMode;
+    fn chain<M: OutputMode, L, R>(l: L, r: R) -> Self::Output<M, L, R>;
 
     /// Output when Keep followed by Self
     type OutputFromKeep<L, R>;
-    type NextKindFromKeep: ChainMode;
+    type NextKindFromKeep: OutputMode;
     fn chain_from_keep<L, R>(l: L, r: R) -> Self::OutputFromKeep<L, R>;
 
     /// Output when Ignore followed by Self
     type OutputFromIgnore<L, R>;
-    type NextKindFromIgnore: ChainMode;
+    type NextKindFromIgnore: OutputMode;
     fn chain_from_ignore<L, R>(l: L, r: R) -> Self::OutputFromIgnore<L, R>;
 }
 
-impl ChainMode for Keep {
-    type Output<Next: ChainMode, L, R> = Next::OutputFromKeep<L, R>;
-    type NextKind<Next: ChainMode> = Next::NextKindFromKeep;
-    fn chain<M: ChainMode, L, R>(l: L, r: R) -> Self::Output<M, L, R> {
+impl OutputMode for Keep {
+    type Output<Next: OutputMode, L, R> = Next::OutputFromKeep<L, R>;
+    type NextMode<Next: OutputMode> = Next::NextKindFromKeep;
+    fn chain<M: OutputMode, L, R>(l: L, r: R) -> Self::Output<M, L, R> {
         M::chain_from_keep(l, r)
     }
 
@@ -220,10 +220,10 @@ impl ChainMode for Keep {
     }
 }
 
-impl ChainMode for Ignore {
-    type Output<Next: ChainMode, L, R> = Next::OutputFromIgnore<L, R>;
-    type NextKind<Next: ChainMode> = Next::NextKindFromIgnore;
-    fn chain<M: ChainMode, L, R>(l: L, r: R) -> Self::Output<M, L, R> {
+impl OutputMode for Ignore {
+    type Output<Next: OutputMode, L, R> = Next::OutputFromIgnore<L, R>;
+    type NextMode<Next: OutputMode> = Next::NextKindFromIgnore;
+    fn chain<M: OutputMode, L, R>(l: L, r: R) -> Self::Output<M, L, R> {
         M::chain_from_ignore(l, r)
     }
 

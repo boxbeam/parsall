@@ -43,59 +43,117 @@ impl Display for ParseError {
     }
 }
 
-pub trait ErrorHandler<E>: Clone {
-    fn error(&self, err: impl Into<E>, loc: Range<usize>);
-}
-
-impl<F, E> ErrorHandler<E> for F
-where
-    F: Fn(E, Range<usize>) + Clone,
-{
-    fn error(&self, err: impl Into<E>, loc: Range<usize>) {
-        self(err.into(), loc)
-    }
+pub trait ErrorHandler: Clone {
+    fn error<E>(&self, err: E, loc: Range<usize>)
+    where
+        E: Display + 'static;
 }
 
 #[derive(Clone)]
-pub struct DebugErrorHandler;
+pub struct DisplayErrorHandler;
 
-impl<E> ErrorHandler<E> for DebugErrorHandler
-where
-    E: Debug,
-{
-    fn error(&self, err: impl Into<E>, loc: Range<usize>) {
-        let err = err.into();
-        eprintln!("Error at {loc:?}: {err:?}");
+impl ErrorHandler for DisplayErrorHandler {
+    fn error<E>(&self, err: E, loc: Range<usize>)
+    where
+        E: Display + 'static,
+    {
+        eprintln!("Error at {loc:?}: {err}");
     }
 }
 
 #[derive(Debug)]
 pub struct ErrorLocation<E>(pub E, pub Range<usize>);
 
-pub struct ErrorCell<E> {
-    inner: UnsafeCell<Option<ErrorLocation<E>>>,
+struct VTable {
+    display: unsafe fn(*const ()) -> String,
+    drop: unsafe fn(*mut ()),
+    empty: bool,
 }
 
-impl<E> Default for ErrorCell<E> {
-    fn default() -> Self {
-        Self { inner: None.into() }
+pub struct ErrorCell {
+    alloc: ErrorCellAlloc,
+    vtable: UnsafeCell<&'static VTable>,
+}
+
+struct ErrorCellAlloc(UnsafeCell<Vec<u128>>);
+
+impl ErrorCellAlloc {
+    fn new() -> Self {
+        Self(Vec::with_capacity(50).into())
+    }
+
+    fn ensure_capacity<T>(&self) {
+        let vec = unsafe { &mut *self.0.get() };
+        vec.reserve(std::mem::size_of::<T>() / std::mem::size_of::<u128>());
+    }
+
+    fn ptr_mut(&self) -> *mut () {
+        let vec = unsafe { &mut *self.0.get() };
+        vec.as_mut_ptr() as *mut ()
+    }
+
+    fn ptr(&self) -> *const () {
+        let vec = unsafe { &mut *self.0.get() };
+        vec.as_ptr() as *const ()
     }
 }
 
-impl<E> ErrorHandler<E> for &ErrorCell<E> {
-    fn error(&self, err: impl Into<E>, loc: Range<usize>) {
-        unsafe {
-            let inner = self.inner.get();
-            // if (*inner).as_ref().is_none_or() {
+impl ErrorCell {
+    pub fn new() -> ErrorCell {
+        ErrorCell {
+            alloc: ErrorCellAlloc::new(),
+            vtable: UnsafeCell::new(&VTable {
+                display: |_| "".into(),
+                drop: |_| {},
+                empty: true,
+            }),
+        }
+    }
 
-            // }
-            (*inner).replace(ErrorLocation(err.into(), loc));
+    pub fn replace<E: Display + 'static>(&self, err: E) {
+        let vtable = unsafe { &mut *self.vtable.get() };
+        unsafe { (vtable.drop)(self.alloc.ptr_mut()) };
+        self.alloc.ensure_capacity::<E>();
+        *vtable = &VTable {
+            display: |data| unsafe {
+                let data = (data as *mut E).as_mut_unchecked();
+                let str = data.to_string();
+                str
+            },
+            drop: |data| unsafe {
+                let data = data as *mut E;
+                std::ptr::drop_in_place(data);
+            },
+            empty: false,
+        };
+        unsafe { (self.alloc.ptr_mut() as *mut E).write(err) };
+    }
+
+    pub fn display(&self) -> Option<String> {
+        let vtable = unsafe { &*self.vtable.get() };
+        if vtable.empty {
+            None
+        } else {
+            Some(unsafe { (vtable.display)(self.alloc.ptr()) })
         }
     }
 }
 
-impl<E> ErrorCell<E> {
-    pub fn into_inner(self) -> Option<ErrorLocation<E>> {
-        self.inner.into_inner()
+impl Drop for ErrorCell {
+    fn drop(&mut self) {
+        let vtable = unsafe { &*self.vtable.get() };
+        if vtable.empty {
+            return;
+        }
+        unsafe { (vtable.drop)(self.alloc.ptr_mut()) };
+    }
+}
+
+impl ErrorHandler for &ErrorCell {
+    fn error<E>(&self, err: E, loc: Range<usize>)
+    where
+        E: Display + 'static,
+    {
+        self.replace(err);
     }
 }
