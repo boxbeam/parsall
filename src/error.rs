@@ -1,5 +1,4 @@
 use std::{
-    cell::UnsafeCell,
     error::Error,
     fmt::{Debug, Display},
     ops::{Range, RangeInclusive},
@@ -72,29 +71,27 @@ struct VTable {
 
 pub struct ErrorCell {
     alloc: ErrorCellAlloc,
-    vtable: UnsafeCell<&'static VTable>,
+    vtable: &'static VTable,
 }
 
-struct ErrorCellAlloc(UnsafeCell<Vec<u128>>);
+struct ErrorCellAlloc(Vec<u128>);
 
 impl ErrorCellAlloc {
     fn new() -> Self {
         Self(Vec::with_capacity(50).into())
     }
 
-    fn ensure_capacity<T>(&self) {
-        let vec = unsafe { &mut *self.0.get() };
-        vec.reserve(std::mem::size_of::<T>() / std::mem::size_of::<u128>());
+    fn ensure_capacity<T>(&mut self) {
+        self.0
+            .reserve(std::mem::size_of::<T>() / std::mem::size_of::<u128>());
     }
 
-    fn ptr_mut(&self) -> *mut () {
-        let vec = unsafe { &mut *self.0.get() };
-        vec.as_mut_ptr() as *mut ()
+    fn ptr_mut(&mut self) -> *mut () {
+        self.0.as_mut_ptr() as *mut ()
     }
 
     fn ptr(&self) -> *const () {
-        let vec = unsafe { &mut *self.0.get() };
-        vec.as_ptr() as *const ()
+        self.0.as_ptr() as *const ()
     }
 }
 
@@ -102,19 +99,18 @@ impl ErrorCell {
     pub fn new() -> ErrorCell {
         ErrorCell {
             alloc: ErrorCellAlloc::new(),
-            vtable: UnsafeCell::new(&VTable {
+            vtable: &VTable {
                 display: |_| "".into(),
                 drop: |_| {},
                 empty: true,
-            }),
+            },
         }
     }
 
-    pub fn replace<E: Display + 'static>(&self, err: E) {
-        let vtable = unsafe { &mut *self.vtable.get() };
-        unsafe { (vtable.drop)(self.alloc.ptr_mut()) };
+    pub fn replace<E: Display + 'static>(&mut self, err: E) {
+        unsafe { (self.vtable.drop)(self.alloc.ptr_mut()) };
         self.alloc.ensure_capacity::<E>();
-        *vtable = &VTable {
+        self.vtable = &VTable {
             display: |data| unsafe {
                 let data = (data as *mut E).as_mut_unchecked();
                 let str = data.to_string();
@@ -130,22 +126,20 @@ impl ErrorCell {
     }
 
     pub fn display(&self) -> Option<String> {
-        let vtable = unsafe { &*self.vtable.get() };
-        if vtable.empty {
+        if self.vtable.empty {
             None
         } else {
-            Some(unsafe { (vtable.display)(self.alloc.ptr()) })
+            Some(unsafe { (self.vtable.display)(self.alloc.ptr()) })
         }
     }
 }
 
 impl Drop for ErrorCell {
     fn drop(&mut self) {
-        let vtable = unsafe { &*self.vtable.get() };
-        if vtable.empty {
+        if self.vtable.empty {
             return;
         }
-        unsafe { (vtable.drop)(self.alloc.ptr_mut()) };
+        unsafe { (self.vtable.drop)(self.alloc.ptr_mut()) };
     }
 }
 
