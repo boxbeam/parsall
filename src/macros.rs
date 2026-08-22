@@ -1,7 +1,7 @@
 pub use {
     crate::err_type, crate::keep_type, crate::map_or_try_map, crate::names_pattern,
     crate::not_drop, crate::p, crate::parser_fn, crate::parser_fns, crate::parsers_choice,
-    crate::pmatch, crate::ret_type,
+    crate::plookahead, crate::pmatch, crate::ret_type,
 };
 
 #[macro_export]
@@ -138,6 +138,35 @@ macro_rules! parser_fns {
 #[macro_export]
 macro_rules! pmatch {
     ( $( $($(@ $match_name:ident =)? $parser:expr),* => $val:expr ),+ $(,)?) => {
-        $crate::parsers_choice!( $( $crate::p!( $($crate::not_drop!($parser $(, $match_name)?)),* ).map(|$crate::names_pattern!( $($($match_name,)?)? )| { $val } ) ),* )
+        $crate::parsers_choice!(
+            $( $crate::p!( $($crate::not_drop!($parser $(, $match_name)?)),* )
+                .map(|$crate::names_pattern!( $($($match_name,)?)? )| { $val } ) ),*
+        )
     };
+}
+
+#[macro_export]
+macro_rules! plookahead {
+    ( <$ty:ty> $($pat:pat => $parser:expr),* $(,)?) => {{
+        struct _Lookahead;
+        impl Parser for _Lookahead {
+            type Output<'a> = $ty;
+            type Kind = $crate::output::Keep;
+
+            fn parse<'a>(
+                &mut self,
+                input: $crate::Input<'a>,
+                errs: impl $crate::error::ErrorHandler,
+                ctx: &mut (),
+            ) -> ParserResult<$ty> {
+                match input.slice().chars().next() {
+                    $(
+                        Some($pat) => $parser.parse(input, errs, ctx)
+                    ),*,
+                    _ => None,
+                }
+            }
+        }
+        _Lookahead
+    }};
 }

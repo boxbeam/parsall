@@ -1,5 +1,3 @@
-#![allow(unused)]
-
 use parsall::prelude::*;
 use std::collections::HashMap;
 
@@ -38,10 +36,16 @@ parser_fns! {
     MapEntry((Str, ":".pad(sep), Value)) -> (String, JSONValue), JSONError;
     Map(MapEntry.delim_by(",".pad(sep), collect()).opt_default().map(JSONValue::Map).pad(sep).wrapped("{", "}")) -> JSONValue;
 
-    pub Value(List.or(Map).or(Bool).or(Float).or(Int).or(Null).or(Str.map(JSONValue::String))) -> JSONValue;
+    pub Value(plookahead! { <JSONValue>
+        '[' => List,
+        '{' => Map,
+        't' | 'f' => Bool,
+        '-' | '0'..='9' => Float.or(Int),
+        'n' => Null,
+        '"' => Str.map(JSONValue::String),
+    }) -> JSONValue;
 }
 
 fn main() {
-    let input = include_str!("/home/vivian/Downloads/big.json");
-    Value.try_match(input).unwrap();
+    Parser::repl(Value)
 }

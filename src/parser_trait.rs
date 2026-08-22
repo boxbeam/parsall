@@ -32,7 +32,7 @@ pub trait Parser<Ctx = ()> {
     }
 
     #[inline(always)]
-    fn repl<O>(mut self)
+    fn repl<O>(mut self) -> !
     where
         Self: Sized + for<'a> Parser<Ctx, Output<'a> = O>,
         Ctx: Default,
@@ -47,6 +47,7 @@ pub trait Parser<Ctx = ()> {
             print!("\n> ");
             std::io::stdout().flush().unwrap();
         }
+        std::process::exit(0);
     }
 
     #[inline(always)]
