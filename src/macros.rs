@@ -97,7 +97,7 @@ macro_rules! parser_fn {
             fn parse<'a>(
                 &mut self,
                 input: $crate::Input<'a>,
-                errs: impl $crate::error::ErrorHandler,
+                errs: &mut impl $crate::error::ErrorHandler,
                 ctx: &mut (),
             ) -> ParserResult<$ret> {
                 let (__len, val) = Parser::parse(&mut $crate::map_or_try_map!(
@@ -120,7 +120,7 @@ macro_rules! parser_fn {
             fn parse<'a>(
                 &mut self,
                 input: $crate::Input<'a>,
-                errs: impl $crate::error::ErrorHandler,
+                errs: &mut impl $crate::error::ErrorHandler,
                 ctx: &mut (),
             ) -> ParserResult<$crate::ret_type!($($ret)?)> {
                 let (__len, val) = Parser::parse(&mut $crate::p!($($parser),*), input, errs, ctx)?;
@@ -156,7 +156,7 @@ macro_rules! plookahead {
             fn parse<'a>(
                 &mut self,
                 input: $crate::Input<'a>,
-                errs: impl $crate::error::ErrorHandler,
+                errs: &mut impl $crate::error::ErrorHandler,
                 ctx: &mut (),
             ) -> ParserResult<$ty> {
                 match input.slice().chars().next() {

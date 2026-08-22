@@ -15,7 +15,7 @@ impl Parser<()> for RangeFull {
     fn parse<'a>(
         &mut self,
         input: Input<'a>,
-        _errs: impl ErrorHandler,
+        _errs: &mut impl ErrorHandler,
         _ctx: Context<()>,
     ) -> ParserResult<Self::Output<'a>> {
         let c = input.slice().chars().next();
@@ -34,7 +34,7 @@ impl Parser<()> for &'static [char] {
     fn parse<'a>(
         &mut self,
         input: Input<'a>,
-        errs: impl ErrorHandler,
+        errs: &mut impl ErrorHandler,
         _ctx: Context<()>,
     ) -> ParserResult<Self::Output<'a>> {
         let c = input.slice().chars().next();
@@ -56,7 +56,7 @@ impl<C> Parser<C> for &'static str {
     fn parse<'a>(
         &mut self,
         input: Input<'a>,
-        errs: impl ErrorHandler,
+        errs: &mut impl ErrorHandler,
         ctx: Context<C>,
     ) -> ParserResult<Self::Output<'a>> {
         lit(self, self).parse(input, errs, ctx)
@@ -79,7 +79,7 @@ where
     fn parse<'a>(
         &mut self,
         input: Input<'a>,
-        _errs: impl ErrorHandler,
+        _errs: &mut impl ErrorHandler,
         _ctx: Context<()>,
     ) -> ParserResult<Self::Output<'a>> {
         let c = input.slice().chars().next().filter(|c| self(*c))?;
@@ -94,7 +94,7 @@ impl<C> Parser<C> for char {
     fn parse<'a>(
         &mut self,
         input: Input<'a>,
-        errs: impl ErrorHandler,
+        errs: &mut impl ErrorHandler,
         _ctx: Context<C>,
     ) -> ParserResult<Self::Output<'a>> {
         if input.slice().starts_with(*self) {
@@ -119,7 +119,7 @@ impl Parser<()> for RangeInclusive<char> {
     fn parse<'a>(
         &mut self,
         input: Input<'a>,
-        errs: impl ErrorHandler,
+        errs: &mut impl ErrorHandler,
         _ctx: Context<()>,
     ) -> ParserResult<Self::Output<'a>> {
         let c = input.slice().chars().next();
@@ -152,7 +152,7 @@ fn lit<C>(
         fn parse(
             &mut self,
             input: Input,
-            errs: impl ErrorHandler,
+            errs: &mut impl ErrorHandler,
             _ctx: Context<C>,
         ) -> ParserResult<()> {
             let num_matching = input
@@ -200,7 +200,7 @@ pub fn char_filter(
         fn parse(
             &mut self,
             input: Input,
-            errs: impl ErrorHandler,
+            errs: &mut impl ErrorHandler,
             _ctx: Context<C>,
         ) -> ParserResult<Self::Output<'_>> {
             let next_char = input.slice().chars().next();

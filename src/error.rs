@@ -43,8 +43,8 @@ impl Display for ParseError {
     }
 }
 
-pub trait ErrorHandler: Clone {
-    fn error<E>(&self, err: E, loc: Range<usize>)
+pub trait ErrorHandler {
+    fn error<E>(&mut self, err: E, loc: Range<usize>)
     where
         E: Display + 'static;
 }
@@ -53,7 +53,7 @@ pub trait ErrorHandler: Clone {
 pub struct DisplayErrorHandler;
 
 impl ErrorHandler for DisplayErrorHandler {
-    fn error<E>(&self, err: E, loc: Range<usize>)
+    fn error<E>(&mut self, err: E, loc: Range<usize>)
     where
         E: Display + 'static,
     {
@@ -149,8 +149,8 @@ impl Drop for ErrorCell {
     }
 }
 
-impl ErrorHandler for &ErrorCell {
-    fn error<E>(&self, err: E, loc: Range<usize>)
+impl ErrorHandler for ErrorCell {
+    fn error<E>(&mut self, err: E, loc: Range<usize>)
     where
         E: Display + 'static,
     {
