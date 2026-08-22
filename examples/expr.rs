@@ -18,7 +18,7 @@ enum Operation {
 
 parser_fns! {
     digits(('0'..='9').rep(Ignore));
-    float((digits, ('.', digits).opt()).slice().map(|s| s.parse().unwrap())) -> f64;
+    float((digits, ('.', digits).opt()).slice().try_map(str::parse)) -> f64;
 
     op(pmatch! {
         "+" => Operation::Add,

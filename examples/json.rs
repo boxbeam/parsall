@@ -42,5 +42,6 @@ parser_fns! {
 }
 
 fn main() {
-    Parser::repl(Value)
+    let input = include_str!("/home/vivian/Downloads/big.json");
+    Value.try_match(input).unwrap();
 }
