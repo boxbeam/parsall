@@ -147,7 +147,7 @@ macro_rules! pmatch {
 
 #[macro_export]
 macro_rules! plookahead {
-    ( <$ty:ty> $($pat:pat => $parser:expr),* $(,)?) => {{
+    ( <$ty:ty> $($pat:pat => $parser:expr),* $(,)? ) => {{
         struct _Lookahead;
         impl Parser for _Lookahead {
             type Output<'a> = $ty;
