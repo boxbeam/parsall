@@ -1,10 +1,7 @@
 #![allow(unused)]
 
 use parsall::prelude::*;
-use std::{
-    collections::HashMap,
-    num::{ParseFloatError, ParseIntError},
-};
+use std::collections::HashMap;
 
 #[derive(Debug, PartialEq)]
 pub enum JSONValue {
@@ -22,7 +19,7 @@ parser_fns! {
 
     EscapeSeq('\\', ..) -> char;
 
-    Str('"', EscapeSeq.or(StrChar).rep(Ignore).slice().map(ToOwned::to_owned), '"') -> String;
+    Str('"', EscapeSeq.or(StrChar).rep(Ignore).slice().map(str::to_string), '"') -> String;
 
     Null("null") -> JSONValue { JSONValue::Null };
 
@@ -45,5 +42,5 @@ parser_fns! {
 }
 
 fn main() {
-    Parser::repl(Int)
+    Parser::repl(Value)
 }
