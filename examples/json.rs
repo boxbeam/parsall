@@ -47,5 +47,8 @@ parsers! {
 }
 
 fn main() {
-    Parser::repl(Value)
+    // Parser::repl(Value)
+    Value
+        .try_match(include_str!("/home/vivian/Downloads/big.json"))
+        .unwrap();
 }

@@ -3,7 +3,7 @@ use std::{fmt::Display, io::Write, marker::PhantomData, ops::Range};
 use crate::{
     Context, ErrorLocation, Input, ParseError, ParserResult,
     error::{ErrorCell, ErrorHandler},
-    output::{Collector, DelimitedCollector, Ignore, Keep, OptionalOutput, OutputMode},
+    output::{Ignore, Keep, OptionalOutput, OutputMode},
     repeating::{Delimited, Repeat},
 };
 
