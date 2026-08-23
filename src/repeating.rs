@@ -417,7 +417,9 @@ where
                 let (mut offset, mut val) = self.elem.parse(input, errs, ctx)?;
                 while let Some((delim_len, delim)) = self.delim.parse(input.skip(offset), errs, ctx)
                 {
-                    let Some((elem_len, elem)) = self.elem.parse(input, errs, ctx) else {
+                    let Some((elem_len, elem)) =
+                        self.elem.parse(input.skip(offset + delim_len), errs, ctx)
+                    else {
                         break;
                     };
                     offset += delim_len + elem_len;

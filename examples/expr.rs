@@ -17,7 +17,7 @@ enum Operation {
 }
 
 parsers! {
-    digits(('0'..='9').rep().opt().drop());
+    digits(('0'..='9').rep().opt());
     float((digits, ('.', digits).opt()).slice().try_map(str::parse)) -> f64;
 
     op(pmatch! {
@@ -27,8 +27,8 @@ parsers! {
         "*" => Operation::Mul,
     }) -> Operation;
 
-    add(mul.delim_by((['+', '-'].lookahead(), op).pad(sep), lfold(operate))) -> f64;
-    mul(term.delim_by((['*', '/'].lookahead(), op).pad(sep), lfold(operate))) -> f64;
+    add(mul.delim((['+', '-'].lookahead(), op).pad(sep)).reduce(operate)) -> f64;
+    mul(term.delim((['*', '/'].lookahead(), op).pad(sep)).reduce(operate)) -> f64;
     neg('-', sep, term.map(|i| -i)) -> f64;
     term(neg.or(float).or(expr.pad(sep).wrapped("(", ")"))) -> f64;
 
