@@ -4,7 +4,7 @@ use crate::{
     Context, Input, ParseError, ParserResult,
     error::ErrorHandler,
     output::{Ignore, Keep},
-    parser_fn,
+    parser,
     parser_trait::{FixedLengthParser, Parser},
 };
 
@@ -223,4 +223,4 @@ pub fn char_filter(
     }
 }
 
-parser_fn!(pub sep((|c: char| c.is_whitespace()).rep(Ignore).opt()));
+parser!(pub sep((|c: char| c.is_whitespace()).rep().opt().drop()));

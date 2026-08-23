@@ -12,16 +12,16 @@ pub enum JSONValue {
     Map(HashMap<String, JSONValue>),
 }
 
-parser_fns! {
-    StrChar((['"', '\\'].not(), ..)) -> char;
+parsers! {
+    StrChar((['"', '\\'].not(), ..).rep());
 
-    EscapeSeq('\\', ..) -> char;
+    EscapeSeq('\\', (..).drop());
 
-    Str('"', EscapeSeq.or(StrChar).rep(Ignore).slice().map(str::to_string), '"') -> String;
+    Str('"', EscapeSeq.or(StrChar).rep().opt().slice().map(str::to_string), '"') -> String;
 
     Null("null") -> JSONValue { JSONValue::Null };
 
-    Digits(('0'..='9').rep(Ignore));
+    Digits(('0'..='9').rep());
 
     Int(("-".opt(), Digits).slice().try_map(str::parse).map(JSONValue::Int)) -> JSONValue;
     Float(("-".opt(), Digits, ".", Digits).slice().try_map(str::parse).map(JSONValue::Float)) -> JSONValue;
@@ -31,10 +31,10 @@ parser_fns! {
         "false" => JSONValue::Bool(false),
     }) -> JSONValue;
 
-    List(Value.delim_by(",".pad(sep), ToVec).opt_default().pad(sep).wrapped("[", "]").map(JSONValue::List)) -> JSONValue;
+    List(Value.delim(",".pad(sep)).opt().collect().pad(sep).wrapped("[", "]").map(JSONValue::List)) -> JSONValue;
 
     MapEntry((Str, ":".pad(sep), Value)) -> (String, JSONValue), JSONError;
-    Map(MapEntry.delim_by(",".pad(sep), collect()).opt_default().map(JSONValue::Map).pad(sep).wrapped("{", "}")) -> JSONValue;
+    Map(MapEntry.delim(",".pad(sep)).opt().collect().map(JSONValue::Map).pad(sep).wrapped("{", "}")) -> JSONValue;
 
     pub Value(plookahead! { <JSONValue>
         '[' => List,

@@ -1,6 +1,6 @@
 pub use {
     crate::err_type, crate::keep_type, crate::map_or_try_map, crate::names_pattern,
-    crate::not_drop, crate::p, crate::parser_fn, crate::parser_fns, crate::parsers_choice,
+    crate::not_drop, crate::p, crate::parser, crate::parsers, crate::parsers_choice,
     crate::plookahead, crate::pmatch, crate::ret_type,
 };
 
@@ -85,7 +85,7 @@ macro_rules! map_or_try_map {
 }
 
 #[macro_export]
-macro_rules! parser_fn {
+macro_rules! parser {
     ($vis:vis $name:ident ($( $(@ $match_name:ident =)? $parser:expr),*) -> $ret:ty $(, $err_ret:ty)? $block:block) => {
         #[allow(non_camel_case_types)]
         struct $name;
@@ -131,8 +131,8 @@ macro_rules! parser_fn {
 }
 
 #[macro_export]
-macro_rules! parser_fns {
-    ($($vis:vis $name:ident ($($tt:tt)*) $(-> $ret:ty $(, $err_ret:ty)?)? $($block:block)? ;)* ) => { $( $crate::parser_fn!( $vis $name ( $($tt)* ) $(-> $ret $(, $err_ret)?)? $($block)? ); )+ };
+macro_rules! parsers {
+    ($($vis:vis $name:ident ($($tt:tt)*) $(-> $ret:ty $(, $err_ret:ty)?)? $($block:block)? ;)* ) => { $( $crate::parser!( $vis $name ( $($tt)* ) $(-> $ret $(, $err_ret)?)? $($block)? ); )+ };
 }
 
 #[macro_export]

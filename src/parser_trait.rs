@@ -4,6 +4,7 @@ use crate::{
     Context, ErrorLocation, Input, ParseError, ParserResult,
     error::{ErrorCell, ErrorHandler},
     output::{Collector, DelimitedCollector, Ignore, Keep, OptionalOutput, OutputMode},
+    repeating::{Delimited, Repeat},
 };
 
 pub trait Parser<Ctx = ()> {
@@ -49,50 +50,11 @@ pub trait Parser<Ctx = ()> {
     }
 
     #[inline(always)]
-    fn rep<Coll, K>(
-        self,
-        coll: Coll,
-    ) -> impl for<'a> Parser<Ctx, Output<'a> = <Coll as Collector<Self::Output<'a>>>::Container, Kind = K>
+    fn rep(self) -> Repeat<Self, true>
     where
         Self: Sized,
-        Coll: for<'a> Collector<Self::Output<'a>, Kind = K>,
-        K: OutputMode,
     {
-        struct Repeat<P, Coll, K> {
-            p: P,
-            coll: Coll,
-            phantom: PhantomData<K>,
-        }
-
-        impl<P, C, Coll, K> Parser<C> for Repeat<P, Coll, K>
-        where
-            P: Parser<C>,
-            Coll: for<'a> Collector<P::Output<'a>, Kind = K>,
-            K: OutputMode,
-        {
-            type Kind = K;
-            type Output<'a> = <Coll as Collector<P::Output<'a>>>::Container;
-            fn parse<'a>(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut impl ErrorHandler,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output<'a>> {
-                let (mut offset, _first) = self.p.parse(input, errs, ctx)?;
-                let mut elems = Coll::Container::default();
-                while let Some((len, elem)) = self.p.parse(input.skip(offset), errs, ctx) {
-                    offset += len;
-                    self.coll.consume(&mut elems, elem);
-                }
-                Some((offset, elems))
-            }
-        }
-
-        Repeat {
-            p: self,
-            coll,
-            phantom: PhantomData,
-        }
+        Repeat { parser: self }
     }
 
     #[inline(always)]
@@ -338,6 +300,16 @@ pub trait Parser<Ctx = ()> {
             }
         }
         Slice { p: self }
+    }
+
+    fn delim<Delim>(self, delim: Delim) -> Delimited<Self, Delim, true>
+    where
+        Self: Sized,
+    {
+        Delimited {
+            elem: self,
+            delim: delim,
+        }
     }
 
     #[inline(always)]

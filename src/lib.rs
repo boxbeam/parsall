@@ -5,6 +5,7 @@ pub mod macros;
 pub mod output;
 pub mod parser_prims;
 pub mod parser_trait;
+pub mod repeating;
 pub mod tuple;
 
 pub mod prelude {
@@ -37,10 +38,11 @@ impl<'a> From<&'a str> for Input<'a> {
 }
 
 impl<'a> Input<'a> {
-    pub fn skip(self, len: usize) -> Self {
+    #[must_use]
+    pub fn skip(&self, len: usize) -> Self {
         Input {
             cur: self.cur + len,
-            ..self
+            ..*self
         }
     }
 }
