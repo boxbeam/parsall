@@ -13,11 +13,20 @@ pub enum JSONValue {
 }
 
 parsers! {
-    StrChar((['"', '\\'].not(), ..).rep());
+    StrChars((['"', '\\'].not(), ..).rep().opt().slice()) -> &'a str;
 
-    EscapeSeq('\\', (..).drop());
+    Hex(|c: char| c.is_digit(16)) -> char;
+    EscapeSeq('\\', pmatch! {
+        'r' => '\r',
+        'n' => '\n',
+        't' => '\t',
+        'u', @c=(Hex, Hex, Hex, Hex)
+            .slice()
+            .try_map(|s| u32::from_str_radix(s, 16))
+            .map(|u| char::from_u32(u).unwrap_or(char::REPLACEMENT_CHARACTER)) => c,
+    }) -> char;
 
-    Str('"', EscapeSeq.or(StrChar).rep().opt().slice().map(str::to_string), '"') -> String;
+    Str('"', StrChars.delim_by(EscapeSeq).opt().join(), '"') -> String;
 
     Null("null") -> JSONValue { JSONValue::Null };
 
@@ -47,8 +56,5 @@ parsers! {
 }
 
 fn main() {
-    // Parser::repl(Value)
-    Value
-        .try_match(include_str!("/home/vivian/Downloads/big.json"))
-        .unwrap();
+    Parser::repl(Value)
 }
