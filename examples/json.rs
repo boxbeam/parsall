@@ -31,10 +31,10 @@ parsers! {
         "false" => JSONValue::Bool(false),
     }) -> JSONValue;
 
-    List(Value.delim(",".pad(sep)).opt().collect().pad(sep).wrapped("[", "]").map(JSONValue::List)) -> JSONValue;
+    List(Value.delim_by(",".pad(sep)).opt().collect().pad(sep).wrapped("[", "]").map(JSONValue::List)) -> JSONValue;
 
     MapEntry((Str, ":".pad(sep), Value)) -> (String, JSONValue), JSONError;
-    Map(MapEntry.delim(",".pad(sep)).opt().collect().map(JSONValue::Map).pad(sep).wrapped("{", "}")) -> JSONValue;
+    Map(MapEntry.delim_by(",".pad(sep)).opt().collect().pad(sep).wrapped("{", "}").map(JSONValue::Map)) -> JSONValue;
 
     pub Value(plookahead! { <JSONValue>
         '[' => List,

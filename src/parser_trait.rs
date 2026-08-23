@@ -302,77 +302,13 @@ pub trait Parser<Ctx = ()> {
         Slice { p: self }
     }
 
-    fn delim<Delim>(self, delim: Delim) -> Delimited<Self, Delim, true>
+    fn delim_by<Delim>(self, delim: Delim) -> Delimited<Self, Delim, true>
     where
         Self: Sized,
     {
         Delimited {
             elem: self,
             delim: delim,
-        }
-    }
-
-    #[inline(always)]
-    fn delim_by<P, Coll, K>(
-        self,
-        delim: P,
-        collect: Coll,
-    ) -> impl for<'a> Parser<
-        Ctx,
-        Output<'a> = <Coll as DelimitedCollector<Self::Output<'a>, P::Output<'a>>>::Container,
-        Kind = K,
-    >
-    where
-        P: Parser<Ctx>,
-        Self: Sized,
-        Coll: for<'a> DelimitedCollector<Self::Output<'a>, P::Output<'a>, Kind = K>,
-        K: OutputMode,
-    {
-        struct DelimBy<P1, P2, Coll, K> {
-            elem: P1,
-            delim: P2,
-            coll: Coll,
-            phantom: PhantomData<K>,
-        }
-
-        impl<P1, P2, Coll, C, K> Parser<C> for DelimBy<P1, P2, Coll, K>
-        where
-            P1: Parser<C>,
-            P2: Parser<C>,
-            Coll: for<'a> DelimitedCollector<P1::Output<'a>, P2::Output<'a>, Kind = K>,
-            K: OutputMode,
-        {
-            type Output<'a> =
-                <Coll as DelimitedCollector<P1::Output<'a>, P2::Output<'a>>>::Container;
-            type Kind = K;
-
-            fn parse<'a>(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut impl ErrorHandler,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output<'a>> {
-                let (mut offset, first) = self.elem.parse(input, errs, ctx)?;
-                let mut container = self.coll.from(first);
-                while let Some((delim_len, delim)) = self.delim.parse(input.skip(offset), errs, ctx)
-                {
-                    match self.elem.parse(input.skip(offset + delim_len), errs, ctx) {
-                        Some((elem_len, next)) => {
-                            offset += delim_len + elem_len;
-                            container = self.coll.consume(container, delim, next);
-                        }
-                        None => break,
-                    }
-                }
-                Some((offset, container))
-            }
-        }
-
-        DelimBy {
-            elem: self,
-            delim,
-            coll: collect,
-            phantom: PhantomData,
         }
     }
 
