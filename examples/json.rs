@@ -24,6 +24,7 @@ parsers! {
             .slice()
             .try_map(|s| u32::from_str_radix(s, 16))
             .map(|u| char::from_u32(u).unwrap_or(char::REPLACEMENT_CHARACTER)) => c,
+        @c=.. => c,
     }) -> char;
 
     Str('"', StrChars.delim_by(EscapeSeq).opt().join(), '"') -> String;

@@ -6,7 +6,6 @@ use crate::{
     output::{Ignore, Keep, OptionalOutput, OutputMode},
     repeating::{Delimited, Repeat},
 };
-
 pub trait Parser<Ctx = ()> {
     type Output<'a>;
     type Kind: OutputMode;
