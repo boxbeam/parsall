@@ -496,26 +496,21 @@ pub trait Parser<Ctx = ()> {
     }
 
     #[inline(always)]
-    fn pad<P>(
-        self,
-        pad: P,
-    ) -> impl for<'a> Parser<Ctx, Output<'a> = Self::Output<'a>, Kind = Self::Kind>
+    fn pad(self) -> impl for<'a> Parser<Ctx, Output<'a> = Self::Output<'a>, Kind = Self::Kind>
     where
-        P: Parser<Ctx>,
         Self: Sized,
     {
-        struct Pad<P1, P2> {
-            elem: P1,
-            pad: P2,
+        struct Pad<P> {
+            elem: P,
         }
-        impl<P1, P2, C> Parser<C> for Pad<P1, P2>
-        where
-            P1: Parser<C>,
-            P2: Parser<C>,
-        {
-            type Output<'a> = P1::Output<'a>;
 
-            type Kind = P1::Kind;
+        impl<P, C> Parser<C> for Pad<P>
+        where
+            P: Parser<C>,
+        {
+            type Output<'a> = P::Output<'a>;
+
+            type Kind = P::Kind;
 
             fn parse<'a>(
                 &mut self,
@@ -523,17 +518,19 @@ pub trait Parser<Ctx = ()> {
                 errs: &mut impl ErrorHandler,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
-                let (len, _) = self.pad.parse(input, errs, ctx)?;
+                let mut pad = crate::parser_prims::sep;
+
+                let (len, _) = pad.parse(input, errs, &mut ())?;
                 let mut offset = len;
                 let (len, val) = self.elem.parse(input.skip(offset), errs, ctx)?;
                 offset += len;
-                let (len, _) = self.pad.parse(input.skip(offset), errs, ctx)?;
+                let (len, _) = pad.parse(input.skip(offset), errs, &mut ())?;
                 offset += len;
                 Some((offset, val))
             }
         }
 
-        Pad { elem: self, pad }
+        Pad { elem: self }
     }
 }
 

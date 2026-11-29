@@ -17,22 +17,22 @@ enum Operation {
 }
 
 parsers! {
-    digits(('0'..='9').rep().opt());
-    float((digits, ('.', digits).opt()).slice().try_map(str::parse)) -> f64;
+    Digits(('0'..='9').rep().opt());
+    Float((Digits, ('.', Digits).opt()).slice().try_map(str::parse)) -> f64;
 
-    op(pmatch! {
+    Op(pmatch! {
         "+" => Operation::Add,
         "-" => Operation::Sub,
         "/" => Operation::Div,
         "*" => Operation::Mul,
     }) -> Operation;
 
-    add(mul.delim_by((['+', '-'].lookahead(), op).pad(sep)).reduce(operate)) -> f64;
-    mul(term.delim_by((['*', '/'].lookahead(), op).pad(sep)).reduce(operate)) -> f64;
-    neg('-', sep, term.map(|i| -i)) -> f64;
-    term(neg.or(float).or(expr.pad(sep).wrapped("(", ")"))) -> f64;
+    Add(Mul.delim_by((['+', '-'].lookahead(), Op).pad()).reduce(operate)) -> f64;
+    Mul(Term.delim_by((['*', '/'].lookahead(), Op).pad()).reduce(operate)) -> f64;
+    Neg('-', sep, Term.map(|i| -i)) -> f64;
+    Term(Neg.or(Float).or(expr.pad().wrapped("(", ")"))) -> f64;
 
-    pub expr(add) -> f64;
+    pub expr(Add) -> f64;
 }
 
 fn main() {

@@ -1,5 +1,8 @@
 use parsall::prelude::*;
-use std::collections::HashMap;
+use std::{
+    collections::HashMap,
+    num::{ParseFloatError, ParseIntError},
+};
 
 #[derive(Debug, PartialEq)]
 pub enum JSONValue {
@@ -16,14 +19,16 @@ parsers! {
     StrChars((['"', '\\'].not(), ..).rep().opt().slice()) -> &'a str;
 
     Hex(|c: char| c.is_digit(16)) -> char;
+    HexCode(@c=(Hex, Hex, Hex, Hex).slice()) -> char, ParseIntError {
+        let num = u32::from_str_radix(c, 16)?;
+        Ok(char::from_u32(num).unwrap_or(char::REPLACEMENT_CHARACTER))
+    };
+
     EscapeSeq('\\', pmatch! {
         'r' => '\r',
         'n' => '\n',
         't' => '\t',
-        'u', @c=(Hex, Hex, Hex, Hex)
-            .slice()
-            .try_map(|s| u32::from_str_radix(s, 16))
-            .map(|u| char::from_u32(u).unwrap_or(char::REPLACEMENT_CHARACTER)) => c,
+        'u', @c=HexCode => c,
         @c=.. => c,
     }) -> char;
 
@@ -33,18 +38,23 @@ parsers! {
 
     Digits(('0'..='9').rep());
 
-    Int(("-".opt(), Digits).slice().try_map(str::parse).map(JSONValue::Int)) -> JSONValue;
-    Float(("-".opt(), Digits, ".", Digits).slice().try_map(str::parse).map(JSONValue::Float)) -> JSONValue;
+    Int(@s=("-".opt(), Digits).slice()) -> JSONValue, ParseIntError {
+        Ok(JSONValue::Int(s.parse()?))
+    };
+
+    Float(@s=("-".opt(), Digits, ".", Digits).slice()) -> JSONValue, ParseFloatError {
+        Ok(JSONValue::Float(s.parse()?))
+    };
 
     Bool(pmatch!{
         "true" => JSONValue::Bool(true),
         "false" => JSONValue::Bool(false),
     }) -> JSONValue;
 
-    List(Value.delim_by(",".pad(sep)).opt().collect().pad(sep).wrapped("[", "]").map(JSONValue::List)) -> JSONValue;
+    List(Value.delim_by(",".pad()).opt().collect().pad().wrapped("[", "]").map(JSONValue::List)) -> JSONValue;
 
-    MapEntry((Str, ":".pad(sep), Value)) -> (String, JSONValue), JSONError;
-    Map(MapEntry.delim_by(",".pad(sep)).opt().collect().pad(sep).wrapped("{", "}").map(JSONValue::Map)) -> JSONValue;
+    MapEntry((Str, ":".pad(), Value)) -> (String, JSONValue), JSONError;
+    Map(MapEntry.delim_by(",".pad()).opt().collect().pad().wrapped("{", "}").map(JSONValue::Map)) -> JSONValue;
 
     pub Value(plookahead! { <JSONValue>
         '[' => List,
