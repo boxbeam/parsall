@@ -92,11 +92,12 @@ pub trait Parser<Ctx = ()> {
                 errs: &mut impl ErrorHandler,
                 ctx: Context<C>,
             ) -> ParserResult<P1::Output<'a>> {
-                let parsed = self.l.parse(input, errs, ctx);
+                let mut errs_deepest = errs.deepest();
+                let parsed = self.l.parse(input, &mut errs_deepest, ctx);
                 if parsed.is_some() {
                     return parsed;
                 }
-                self.r.parse(input, errs, ctx)
+                self.r.parse(input, &mut errs_deepest, ctx)
             }
         }
 
@@ -206,7 +207,9 @@ pub trait Parser<Ctx = ()> {
                 errs: &mut impl ErrorHandler,
                 ctx: Context<Ctx>,
             ) -> ParserResult<Self::Output<'a>> {
-                match self.p.parse(input, errs, ctx) {
+                let start = input.cur;
+                let mut errs_filtered = errs.filtered(|r| r.end > start);
+                match self.p.parse(input, &mut errs_filtered, ctx) {
                     Some((len, elem)) => Some((len, P::Kind::convert(Some(elem)))),
                     None => Some((0, P::Kind::convert(None))),
                 }

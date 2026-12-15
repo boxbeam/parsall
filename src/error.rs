@@ -46,10 +46,70 @@ pub trait ErrorHandler {
     fn error<E>(&mut self, err: E, loc: Range<usize>)
     where
         E: Display + 'static;
+
+    fn filtered<'a>(&'a mut self, f: impl Fn(Range<usize>) -> bool + 'a) -> impl ErrorHandler + 'a
+    where
+        Self: Sized,
+    {
+        FilteredErrorHandler {
+            inner: self,
+            filter: f,
+        }
+    }
+
+    fn deepest<'a>(&'a mut self) -> impl ErrorHandler + 'a
+    where
+        Self: Sized,
+    {
+        DeepestErrorHandler {
+            inner: self,
+            deepest: None,
+        }
+    }
 }
 
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct DisplayErrorHandler;
+
+pub struct FilteredErrorHandler<'a, E, F> {
+    inner: &'a mut E,
+    filter: F,
+}
+
+impl<'a, EH, F> ErrorHandler for FilteredErrorHandler<'a, EH, F>
+where
+    EH: ErrorHandler,
+    F: Fn(Range<usize>) -> bool,
+{
+    fn error<E>(&mut self, err: E, loc: Range<usize>)
+    where
+        E: Display + 'static,
+    {
+        if (self.filter)(loc.clone()) {
+            self.inner.error(err, loc);
+        }
+    }
+}
+
+pub struct DeepestErrorHandler<'a, E> {
+    inner: &'a mut E,
+    deepest: Option<usize>,
+}
+
+impl<'a, EH> ErrorHandler for DeepestErrorHandler<'a, EH>
+where
+    EH: ErrorHandler,
+{
+    fn error<E>(&mut self, err: E, loc: Range<usize>)
+    where
+        E: Display + 'static,
+    {
+        if self.deepest.is_none_or(|deepest| loc.end > deepest) {
+            self.deepest.replace(loc.end);
+            self.inner.error(err, loc);
+        }
+    }
+}
 
 impl ErrorHandler for DisplayErrorHandler {
     fn error<E>(&mut self, err: E, loc: Range<usize>)

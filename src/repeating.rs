@@ -32,9 +32,13 @@ where
         if REQUIRED {
             let (len, _) = self.parser.parse(input, errs, ctx)?;
             offset += len;
-        }
-        while let Some((len, _)) = self.parser.parse(input.skip(offset), errs, ctx) {
-            offset += len;
+            while let Some((len, _)) = self.parser.parse(input.skip(offset), errs, ctx) {
+                offset += len;
+            }
+        } else {
+            while let Some((len, _)) = self.parser.parse(input.skip(offset), errs, ctx) {
+                offset += len;
+            }
         }
         Some((offset, ()))
     }
