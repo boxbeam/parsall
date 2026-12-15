@@ -29,12 +29,12 @@ parsers! {
 
     Add(Mul.delim_by((['+', '-'].lookahead(), Op).pad()).reduce(operate)) -> f64;
     Mul(Term.delim_by((['*', '/'].lookahead(), Op).pad()).reduce(operate)) -> f64;
-    Neg('-', sep, Term.map(|i| -i)) -> f64;
-    Term(Neg.or(Float).or(expr.pad().wrapped("(", ")"))) -> f64;
+    Neg('-', Sep, Term.map(|i| -i)) -> f64;
+    Term(Neg.or(Float).or(Expr.pad().wrapped("(", ")"))) -> f64;
 
-    pub expr(Add) -> f64;
+    pub Expr(Add) -> f64;
 }
 
 fn main() {
-    Parser::repl(expr);
+    Parser::repl(Expr);
 }

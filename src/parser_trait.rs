@@ -542,7 +542,7 @@ pub trait Parser<Ctx = ()> {
                 errs: &mut impl ErrorHandler,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
-                let mut pad = crate::parser_prims::sep;
+                let mut pad = crate::parser_prims::Sep;
 
                 let (len, _) = pad.parse(input, errs, &mut ())?;
                 let mut offset = len;

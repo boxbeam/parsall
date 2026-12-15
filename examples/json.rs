@@ -31,7 +31,7 @@ parsers! {
     }) -> char;
 
     StrChars((['"', '\\'].not(), ..).rep_opt().slice()) -> &'source str;
-    Str('"', StrChars.delim_by(EscapeSeq).opt().join(), '"') -> String;
+    Str('"', StrChars.delim_by_opt(EscapeSeq).join(), '"') -> String;
 
     Null("null") -> JSONValue { JSONValue::Null };
 

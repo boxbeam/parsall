@@ -223,4 +223,4 @@ pub fn char_filter(
     }
 }
 
-parser!(pub sep((|c: char| c.is_whitespace()).rep().opt().drop()));
+parser!(pub Sep((|c: char| c.is_whitespace()).rep().opt().drop()));
