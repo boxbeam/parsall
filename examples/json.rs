@@ -35,13 +35,13 @@ parsers! {
 
     Null("null") -> JSONValue { JSONValue::Null };
 
-    Digits(('0'..='9').rep());
+    Digits "digit" (('0'..='9').rep());
 
     Int(@s=("-".opt(), Digits).slice()) -> JSONValue, ParseIntError {
         Ok(JSONValue::Int(s.parse()?))
     };
 
-    Float(@s=("-".opt(), Digits, ".", Digits).slice()) -> JSONValue, ParseFloatError {
+    Float "float" (@s=("-".opt(), Digits, ".", Digits).slice()) -> JSONValue, ParseFloatError {
         Ok(JSONValue::Float(s.parse()?))
     };
 
@@ -51,7 +51,7 @@ parsers! {
     }) -> JSONValue;
 
     Comma(",".pad());
-    List(@l=Value.delim_by_opt(Comma).collect().pad().wrapped("[", "]")) -> JSONValue { JSONValue::List(l) };
+    List "list" (@l=Value.delim_by_opt(Comma).collect().pad().wrapped("[", "]")) -> JSONValue { JSONValue::List(l) };
 
     MapEntry((Str, ":".pad(), Value)) -> (String, JSONValue);
     Map(@m=MapEntry.delim_by_opt(Comma).collect().pad().wrapped("{", "}")) -> JSONValue { JSONValue::Map(m) };

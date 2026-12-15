@@ -59,7 +59,7 @@ impl<C> Parser<C> for &'static str {
         errs: &mut impl ErrorHandler,
         ctx: Context<C>,
     ) -> ParserResult<Self::Output<'a>> {
-        lit(self, self).parse(input, errs, ctx)
+        lit(self).parse(input, errs, ctx)
     }
 }
 
@@ -137,13 +137,9 @@ impl Parser<()> for RangeInclusive<char> {
     }
 }
 
-fn lit<C>(
-    lit: &'static str,
-    parser_name: &'static str,
-) -> impl for<'a> FixedLengthParser<C, Output<'a> = (), Kind = Ignore> {
+fn lit<C>(lit: &'static str) -> impl for<'a> FixedLengthParser<C, Output<'a> = (), Kind = Ignore> {
     struct LitParser {
         lit: &'static str,
-        parser_name: &'static str,
     }
 
     impl<C> Parser<C> for LitParser {
@@ -165,7 +161,7 @@ fn lit<C>(
                 Some((self.lit.len(), ()))
             } else {
                 errs.error(
-                    ParseError::ExpectedLiteral(self.lit, self.parser_name),
+                    ParseError::ExpectedLiteral(self.lit),
                     input.cur..input.cur + num_matching,
                 );
                 None
@@ -179,7 +175,7 @@ fn lit<C>(
         }
     }
 
-    LitParser { lit, parser_name }
+    LitParser { lit }
 }
 
 pub fn char_filter(

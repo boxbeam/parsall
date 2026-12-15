@@ -7,7 +7,7 @@ use std::{
 #[derive(Debug, PartialEq, Eq)]
 pub enum ParseError {
     /// Thrown when a literal substring is expected.
-    ExpectedLiteral(&'static str, &'static str),
+    ExpectedLiteral(&'static str),
     /// Thrown when a literal character is expected.
     ExpectedChar(char),
     /// Thrown when an unspecified parsing operation associated with a named parser fails.
@@ -25,11 +25,10 @@ impl Error for ParseError {}
 impl Display for ParseError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            ParseError::ExpectedLiteral(lit, parser_name) => write!(
+            ParseError::ExpectedLiteral(lit) => write!(
                 f,
-                "Expected '{lit}' while parsing {parser_name}",
+                "Expected '{lit}'",
                 lit = lit.replace('\n', "<newline>").replace('\t', "<tab>"),
-                parser_name = parser_name.replace('_', " ")
             ),
             ParseError::ExpectedToken(token) => write!(f, "Expected {}", token.replace('_', " ")),
             ParseError::UnexpectedToken => write!(f, "Unexpected token"),
@@ -47,6 +46,9 @@ pub trait ErrorHandler {
     where
         E: Display + 'static;
 
+    fn label(&self) -> Option<&'static str>;
+    fn set_label(&mut self, label: &'static str);
+
     fn filtered<'a>(&'a mut self, f: impl Fn(Range<usize>) -> bool + 'a) -> impl ErrorHandler + 'a
     where
         Self: Sized,
@@ -54,16 +56,6 @@ pub trait ErrorHandler {
         FilteredErrorHandler {
             inner: self,
             filter: f,
-        }
-    }
-
-    fn deepest<'a>(&'a mut self) -> impl ErrorHandler + 'a
-    where
-        Self: Sized,
-    {
-        DeepestErrorHandler {
-            inner: self,
-            deepest: None,
         }
     }
 }
@@ -89,25 +81,13 @@ where
             self.inner.error(err, loc);
         }
     }
-}
 
-pub struct DeepestErrorHandler<'a, E> {
-    inner: &'a mut E,
-    deepest: Option<usize>,
-}
+    fn label(&self) -> Option<&'static str> {
+        self.inner.label()
+    }
 
-impl<'a, EH> ErrorHandler for DeepestErrorHandler<'a, EH>
-where
-    EH: ErrorHandler,
-{
-    fn error<E>(&mut self, err: E, loc: Range<usize>)
-    where
-        E: Display + 'static,
-    {
-        if self.deepest.is_none_or(|deepest| loc.end > deepest) {
-            self.deepest.replace(loc.end);
-            self.inner.error(err, loc);
-        }
+    fn set_label(&mut self, label: &'static str) {
+        self.inner.set_label(label)
     }
 }
 
@@ -118,6 +98,12 @@ impl ErrorHandler for DisplayErrorHandler {
     {
         eprintln!("Error at {loc:?}: {err}");
     }
+
+    fn label(&self) -> Option<&'static str> {
+        None
+    }
+
+    fn set_label(&mut self, _label: &'static str) {}
 }
 
 #[derive(Debug)]
@@ -132,6 +118,8 @@ struct VTable {
 pub struct ErrorCell {
     alloc: ErrorCellAlloc,
     vtable: &'static VTable,
+    label: Option<&'static str>,
+    start: usize,
 }
 
 struct ErrorCellAlloc(Vec<u128>);
@@ -164,6 +152,8 @@ impl ErrorCell {
                 drop: |_| {},
                 empty: true,
             },
+            label: None,
+            start: 0,
         }
     }
 
@@ -189,7 +179,12 @@ impl ErrorCell {
         if self.vtable.empty {
             None
         } else {
-            Some(unsafe { (self.vtable.display)(self.alloc.ptr()) })
+            let str = unsafe { (self.vtable.display)(self.alloc.ptr()) };
+            let str = match self.label {
+                Some(label) => format!("{str} ({label})"),
+                None => str,
+            };
+            Some(str)
         }
     }
 }
@@ -208,6 +203,18 @@ impl ErrorHandler for ErrorCell {
     where
         E: Display + 'static,
     {
+        if loc.end < self.start {
+            return;
+        }
+        self.start = loc.end;
         self.replace(err);
+    }
+
+    fn label(&self) -> Option<&'static str> {
+        self.label.clone()
+    }
+
+    fn set_label(&mut self, label: &'static str) {
+        self.label.replace(label);
     }
 }

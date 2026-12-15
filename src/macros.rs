@@ -1,15 +1,15 @@
 pub use {
     crate::err_type, crate::keep_type, crate::map_or_try_map, crate::names_pattern,
-    crate::not_drop, crate::p, crate::parser, crate::parsers, crate::parsers_choice,
-    crate::plookahead, crate::pmatch, crate::ret_type,
+    crate::not_drop, crate::or, crate::p, crate::parser, crate::parsers, crate::plookahead,
+    crate::pmatch, crate::ret_type,
 };
 
 #[macro_export]
-macro_rules! parsers_choice {
+macro_rules! or {
     ($val:expr) => {
         $val
     };
-    ($val:expr $(, $($rest:expr),+ )?) => { $val.or($crate::parsers_choice!( $( $($rest),+ )? )) };
+    ($val:expr $(, $($rest:expr),+ )?) => { $val.or($crate::or!( $( $($rest),+ )? )) };
 }
 
 #[macro_export]
@@ -86,8 +86,18 @@ macro_rules! map_or_try_map {
 }
 
 #[macro_export]
+macro_rules! label_parser {
+    ($p:expr,) => {
+        $p
+    };
+    ($p:expr, $label:literal) => {
+        $p.labeled($label)
+    };
+}
+
+#[macro_export]
 macro_rules! parser {
-    ($vis:vis $name:ident ($( $(@ $match_name:ident =)? $parser:expr),*) -> $ret:ty $(, $err_ret:ty)? $block:block) => {
+    ($vis:vis $name:ident $($label:literal)? ($( $(@ $match_name:ident =)? $parser:expr),*) -> $ret:ty $(, $err_ret:ty)? $block:block) => {
         #[allow(non_camel_case_types)]
         struct $name;
 
@@ -101,16 +111,16 @@ macro_rules! parser {
                 errs: &mut impl $crate::error::ErrorHandler,
                 ctx: &mut (),
             ) -> $crate::prelude::ParserResult<$ret> {
-                let (__len, val) = $crate::prelude::Parser::parse(&mut $crate::map_or_try_map!(
+                let (__len, val) = $crate::prelude::Parser::parse(&mut $crate::label_parser!($crate::map_or_try_map!(
                     $($err_ret)? |
                     $crate::p!($($crate::not_drop!($parser $(, $match_name)?)),*) ;
                     $crate::names_pattern!($($($match_name ,)?)*) => $block
-                ), input, errs, ctx)?;
+                ), $($label)?), input, errs, ctx)?;
                 Some((__len, val))
             }
         }
     };
-    ($vis:vis $name:ident ($( $parser:expr),*) $(-> $ret:ty $(, $err_ret:ty)?)?) => {
+    ($vis:vis $name:ident $($label:literal)? ($( $parser:expr),*) $(-> $ret:ty $(, $err_ret:ty)?)?) => {
         #[allow(non_camel_case_types)]
         $vis struct $name;
 
@@ -124,7 +134,12 @@ macro_rules! parser {
                 errs: &mut impl $crate::error::ErrorHandler,
                 ctx: &mut (),
             ) -> $crate::prelude::ParserResult<$crate::ret_type!($($ret)?)> {
-                let (__len, val) = $crate::prelude::Parser::parse(&mut $crate::p!($($parser),*), input, errs, ctx)?;
+                let (__len, val) = $crate::prelude::Parser::parse(
+                    &mut $crate::label_parser!($crate::p!( $($parser),* ), $($label)?),
+                    input,
+                    errs,
+                    ctx
+                )?;
                 Some((__len, val))
             }
         }
@@ -133,15 +148,15 @@ macro_rules! parser {
 
 #[macro_export]
 macro_rules! parsers {
-    ($($vis:vis $name:ident ($($tt:tt)*) $(-> $ret:ty $(, $err_ret:ty)?)? $($block:block)? ;)* ) => {
-        $( $crate::parser!( $vis $name ( $($tt)* ) $(-> $ret $(, $err_ret)?)? $($block)? ); )+
+    ($($vis:vis $name:ident $($label:literal)? ($($tt:tt)*) $(-> $ret:ty $(, $err_ret:ty)?)? $($block:block)? ;)* ) => {
+        $( $crate::parser!( $vis $name $($label)? ( $($tt)* ) $(-> $ret $(, $err_ret)?)? $($block)? ); )+
     };
 }
 
 #[macro_export]
 macro_rules! pmatch {
     ( $( $($(@ $match_name:ident =)? $parser:expr),* => $val:expr ),+ $(,)?) => {
-        $crate::parsers_choice!(
+        $crate::or!(
             $( $crate::p!( $($crate::not_drop!($parser $(, $match_name)?)),* )
                 .map(|$crate::names_pattern!( $($($match_name,)?)? )| { $val } ) ),*
         )

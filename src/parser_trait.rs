@@ -31,6 +31,19 @@ pub trait Parser<Ctx = ()> {
         }
     }
 
+    fn try_match_full<'a>(&mut self, input: &'a str) -> Result<Self::Output<'a>, Option<String>>
+    where
+        Ctx: Default,
+    {
+        let input = Input { src: input, cur: 0 };
+        let mut ctx = Default::default();
+        let mut errs = ErrorCell::new();
+        match self.parse(input, &mut errs, &mut ctx) {
+            Some((len, e)) if len == input.src.len() => Ok(e),
+            _ => Err(errs.display()),
+        }
+    }
+
     fn repl<O>(mut self) -> !
     where
         Self: Sized + for<'a> Parser<Ctx, Output<'a> = O>,
@@ -41,7 +54,7 @@ pub trait Parser<Ctx = ()> {
         std::io::stdout().flush().unwrap();
         for line in std::io::stdin().lines() {
             let line = line.unwrap();
-            let result = self.try_match(&line);
+            let result = self.try_match_full(&line);
             println!("\n{result:?}");
             print!("\n> ");
             std::io::stdout().flush().unwrap();
@@ -92,16 +105,51 @@ pub trait Parser<Ctx = ()> {
                 errs: &mut impl ErrorHandler,
                 ctx: Context<C>,
             ) -> ParserResult<P1::Output<'a>> {
-                let mut errs_deepest = errs.deepest();
-                let parsed = self.l.parse(input, &mut errs_deepest, ctx);
+                let parsed = self.l.parse(input, errs, ctx);
                 if parsed.is_some() {
                     return parsed;
                 }
-                self.r.parse(input, &mut errs_deepest, ctx)
+                self.r.parse(input, errs, ctx)
             }
         }
 
         Or { l: self, r: other }
+    }
+
+    fn labeled(
+        self,
+        label: &'static str,
+    ) -> impl for<'a> Parser<Ctx, Output<'a> = Self::Output<'a>, Kind = Self::Kind>
+    where
+        Self: Sized,
+    {
+        struct Labeled<P> {
+            p: P,
+            label: &'static str,
+        }
+
+        impl<C, P> Parser<C> for Labeled<P>
+        where
+            P: Parser<C>,
+        {
+            type Output<'a> = P::Output<'a>;
+            type Kind = P::Kind;
+
+            fn parse<'a>(
+                &mut self,
+                input: Input<'a>,
+                errs: &mut impl ErrorHandler,
+                ctx: Context<C>,
+            ) -> ParserResult<Self::Output<'a>> {
+                let result = self.p.parse(input, errs, ctx);
+                if result.is_none() {
+                    errs.set_label(self.label);
+                }
+                result
+            }
+        }
+
+        Labeled { p: self, label }
     }
 
     #[inline(always)]
