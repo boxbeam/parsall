@@ -1,11 +1,12 @@
-use std::{fmt::Display, io::Write, marker::PhantomData, ops::Range};
+use std::{fmt::Display, io::Write, marker::PhantomData};
 
 use crate::{
-    Context, ErrorLocation, Input, ParseError, ParserResult,
+    Context, Input, ParseError, ParserResult,
     error::{ErrorCell, ErrorHandler},
     output::{Ignore, Keep, OptionalOutput, OutputMode},
     repeating::{Delimited, Repeat},
 };
+
 pub trait Parser<Ctx = ()> {
     type Output<'a>;
     type Kind: OutputMode;
@@ -50,6 +51,14 @@ pub trait Parser<Ctx = ()> {
 
     #[inline(always)]
     fn rep(self) -> Repeat<Self, true>
+    where
+        Self: Sized,
+    {
+        Repeat { parser: self }
+    }
+
+    #[inline(always)]
+    fn rep_opt(self) -> Repeat<Self, false>
     where
         Self: Sized,
     {

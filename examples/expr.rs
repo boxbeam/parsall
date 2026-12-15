@@ -17,7 +17,7 @@ enum Operation {
 }
 
 parsers! {
-    Digits(('0'..='9').rep().opt());
+    Digits(('0'..='9').rep_opt());
     Float((Digits, ('.', Digits).opt()).slice().try_map(str::parse)) -> f64;
 
     Op(pmatch! {

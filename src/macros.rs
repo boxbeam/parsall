@@ -14,6 +14,7 @@ macro_rules! parsers_choice {
 
 #[macro_export]
 macro_rules! p {
+    () => {""};
     ($val:expr) => {
         $val
     };
@@ -90,17 +91,17 @@ macro_rules! parser {
         #[allow(non_camel_case_types)]
         struct $name;
 
-        impl Parser<()> for $name {
-            type Output<'a> = $ret;
+        impl $crate::prelude::Parser<()> for $name {
+            type Output<'source> = $ret;
             type Kind = Keep;
 
-            fn parse<'a>(
+            fn parse<'source>(
                 &mut self,
-                input: $crate::Input<'a>,
+                input: $crate::Input<'source>,
                 errs: &mut impl $crate::error::ErrorHandler,
                 ctx: &mut (),
-            ) -> ParserResult<$ret> {
-                let (__len, val) = Parser::parse(&mut $crate::map_or_try_map!(
+            ) -> $crate::prelude::ParserResult<$ret> {
+                let (__len, val) = $crate::prelude::Parser::parse(&mut $crate::map_or_try_map!(
                     $($err_ret)? |
                     $crate::p!($($crate::not_drop!($parser $(, $match_name)?)),*) ;
                     $crate::names_pattern!($($($match_name ,)?)*) => $block
@@ -113,17 +114,17 @@ macro_rules! parser {
         #[allow(non_camel_case_types)]
         $vis struct $name;
 
-        impl Parser<()> for $name {
-            type Output<'a> = $crate::ret_type!($($ret)?);
+        impl $crate::prelude::Parser<()> for $name {
+            type Output<'source> = $crate::ret_type!($($ret)?);
             type Kind = $crate::keep_type!($($ret)?);
 
-            fn parse<'a>(
+            fn parse<'source>(
                 &mut self,
-                input: $crate::Input<'a>,
+                input: $crate::Input<'source>,
                 errs: &mut impl $crate::error::ErrorHandler,
                 ctx: &mut (),
-            ) -> ParserResult<$crate::ret_type!($($ret)?)> {
-                let (__len, val) = Parser::parse(&mut $crate::p!($($parser),*), input, errs, ctx)?;
+            ) -> $crate::prelude::ParserResult<$crate::ret_type!($($ret)?)> {
+                let (__len, val) = $crate::prelude::Parser::parse(&mut $crate::p!($($parser),*), input, errs, ctx)?;
                 Some((__len, val))
             }
         }

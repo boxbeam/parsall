@@ -16,8 +16,6 @@ pub enum JSONValue {
 }
 
 parsers! {
-    StrChars((['"', '\\'].not(), ..).rep().opt().slice()) -> &'a str;
-
     Hex(|c: char| c.is_digit(16)) -> char;
     HexCode(@c=(Hex, Hex, Hex, Hex).slice()) -> char, ParseIntError {
         let num = u32::from_str_radix(c, 16)?;
@@ -32,6 +30,7 @@ parsers! {
         @c=.. => c,
     }) -> char;
 
+    StrChars((['"', '\\'].not(), ..).rep_opt().slice()) -> &'source str;
     Str('"', StrChars.delim_by(EscapeSeq).opt().join(), '"') -> String;
 
     Null("null") -> JSONValue { JSONValue::Null };
@@ -51,10 +50,10 @@ parsers! {
         "false" => JSONValue::Bool(false),
     }) -> JSONValue;
 
-    List(Value.delim_by(",".pad()).opt().collect().pad().wrapped("[", "]").map(JSONValue::List)) -> JSONValue;
+    List(@l=Value.delim_by(",".pad()).opt().collect().pad().wrapped("[", "]")) -> JSONValue { JSONValue::List(l) };
 
-    MapEntry((Str, ":".pad(), Value)) -> (String, JSONValue), JSONError;
-    Map(MapEntry.delim_by(",".pad()).opt().collect().pad().wrapped("{", "}").map(JSONValue::Map)) -> JSONValue;
+    MapEntry((Str, ":".pad(), Value)) -> (String, JSONValue);
+    Map(@m=MapEntry.delim_by(",".pad()).opt().collect().pad().wrapped("{", "}")) -> JSONValue { JSONValue::Map(m) };
 
     pub Value(plookahead! { <JSONValue>
         '[' => List,
