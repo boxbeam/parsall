@@ -313,7 +313,19 @@ pub trait Parser<Ctx = ()> {
         Slice { p: self }
     }
 
+    #[inline(always)]
     fn delim_by<Delim>(self, delim: Delim) -> Delimited<Self, Delim, true>
+    where
+        Self: Sized,
+    {
+        Delimited {
+            elem: self,
+            delim: delim,
+        }
+    }
+
+    #[inline(always)]
+    fn delim_by_opt<Delim>(self, delim: Delim) -> Delimited<Self, Delim, false>
     where
         Self: Sized,
     {

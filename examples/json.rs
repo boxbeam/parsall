@@ -50,10 +50,11 @@ parsers! {
         "false" => JSONValue::Bool(false),
     }) -> JSONValue;
 
-    List(@l=Value.delim_by(",".pad()).opt().collect().pad().wrapped("[", "]")) -> JSONValue { JSONValue::List(l) };
+    Comma(",".pad());
+    List(@l=Value.delim_by_opt(Comma).collect().pad().wrapped("[", "]")) -> JSONValue { JSONValue::List(l) };
 
     MapEntry((Str, ":".pad(), Value)) -> (String, JSONValue);
-    Map(@m=MapEntry.delim_by(",".pad()).opt().collect().pad().wrapped("{", "}")) -> JSONValue { JSONValue::Map(m) };
+    Map(@m=MapEntry.delim_by_opt(Comma).collect().pad().wrapped("{", "}")) -> JSONValue { JSONValue::Map(m) };
 
     pub Value(plookahead! { <JSONValue>
         '[' => List,
