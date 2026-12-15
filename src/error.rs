@@ -203,11 +203,13 @@ impl ErrorHandler for ErrorCell {
     where
         E: Display + 'static,
     {
-        if loc.end < self.start {
+        println!("{err}: {loc:?} ({})", self.label.unwrap_or_default());
+        if loc.end <= self.start {
             return;
         }
         self.start = loc.end;
         self.replace(err);
+        self.label = None;
     }
 
     fn label(&self) -> Option<&'static str> {
@@ -215,6 +217,8 @@ impl ErrorHandler for ErrorCell {
     }
 
     fn set_label(&mut self, label: &'static str) {
-        self.label.replace(label);
+        if self.label.is_none() {
+            self.label.replace(label);
+        }
     }
 }

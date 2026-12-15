@@ -554,7 +554,9 @@ pub trait Parser<Ctx = ()> {
                 errs: &mut impl ErrorHandler,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
-                let result = self.p.parse(input, errs, ctx);
+                let mut filtered = errs.filtered(|_| false);
+                let result = self.p.parse(input, &mut filtered, ctx);
+                drop(filtered);
                 if result.is_some() {
                     errs.error(ParseError::UnexpectedToken, input.cur..input.cur);
                     None
