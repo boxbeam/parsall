@@ -204,7 +204,7 @@ macro_rules! parsers {
 
 #[macro_export]
 macro_rules! pmatch {
-    ( $( $($(@ $match_name:ident =)? $parser:expr),* => $val:expr ),+ $(,)?) => {
+    ( $( $($(@ $match_name:ident =)? $parser:expr),* => $val:expr );+ $(;)?) => {
         $crate::or!(
             $( $crate::p!( $($crate::not_drop!($parser $(, $match_name)?)),* )
                 .map(|$crate::names_pattern!( $($($match_name,)?)? )| { $val } ) ),*

@@ -26,11 +26,11 @@ parsers! {
 
     EscapeSeq -> char {
         '\\', pmatch! {
-            'r' => '\r',
-            'n' => '\n',
-            't' => '\t',
-            'u', @c=HexCode => c,
-            @c=.. => c,
+            'r' => '\r';
+            'n' => '\n';
+            't' => '\t';
+            'u', @c=HexCode => c;
+            @c=.. => c;
         }
     }
 
