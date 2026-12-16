@@ -69,24 +69,6 @@ impl<C> FixedLengthParser<C> for &'static str {
     }
 }
 
-impl<F> Parser<()> for F
-where
-    F: Fn(char) -> bool,
-{
-    type Output<'a> = char;
-    type Kind = Keep;
-
-    fn parse<'a>(
-        &mut self,
-        input: Input<'a>,
-        _errs: &mut impl ErrorHandler,
-        _ctx: Context<()>,
-    ) -> ParserResult<Self::Output<'a>> {
-        let c = input.slice().chars().next().filter(|c| self(*c))?;
-        Some((c.len_utf8(), c))
-    }
-}
-
 impl<C> Parser<C> for char {
     type Output<'a> = ();
     type Kind = Ignore;
@@ -180,11 +162,9 @@ fn lit<C>(lit: &'static str) -> impl for<'a> FixedLengthParser<C, Output<'a> = (
 
 pub fn char_filter(
     filter: impl Fn(char) -> bool,
-    parser_name: &'static str,
 ) -> impl for<'a> Parser<Output<'a> = char, Kind = Keep> {
     struct Filter<F> {
         f: F,
-        parser_name: &'static str,
     }
     impl<F, C> Parser<C> for Filter<F>
     where
@@ -205,18 +185,12 @@ pub fn char_filter(
             {
                 Some((c.len_utf8(), c))
             } else {
-                errs.error(
-                    ParseError::ExpectedToken(self.parser_name),
-                    input.cur..input.cur,
-                );
+                errs.error(ParseError::UnexpectedToken, input.cur..input.cur);
                 None
             }
         }
     }
-    Filter {
-        f: filter,
-        parser_name,
-    }
+    Filter { f: filter }
 }
 
-parser!(pub Sep((|c: char| c.is_whitespace()).rep().opt().drop()));
+parser!(pub Sep {char_filter(|c: char| c.is_whitespace()).rep().opt().drop()});

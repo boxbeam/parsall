@@ -1,4 +1,4 @@
-use parsall::prelude::*;
+use parsall::{parsers, prelude::*};
 use std::{
     collections::HashMap,
     num::{ParseFloatError, ParseIntError},
@@ -16,54 +16,59 @@ pub enum JSONValue {
 }
 
 parsers! {
-    Hex "hex digit" (|c: char| c.is_digit(16)) -> char;
-    HexCode "hex code" (@c=(Hex, Hex, Hex, Hex).slice()) -> char, ParseIntError {
-        let num = u32::from_str_radix(c, 16)?;
-        Ok(char::from_u32(num).unwrap_or(char::REPLACEMENT_CHARACTER))
-    };
+    Hex "hex digit" -> char { char_filter(|c| c.is_digit(16)) }
+    HexCode "hex code" -> char, ParseIntError {
+        @c=(Hex, Hex, Hex, Hex).slice() => {
+            let num = u32::from_str_radix(c, 16)?;
+            Ok(char::from_u32(num).unwrap_or(char::REPLACEMENT_CHARACTER))
+        }
+    }
 
-    EscapeSeq('\\', pmatch! {
-        'r' => '\r',
-        'n' => '\n',
-        't' => '\t',
-        'u', @c=HexCode => c,
-        @c=.. => c,
-    }) -> char;
+    EscapeSeq -> char {
+        '\\', pmatch! {
+            'r' => '\r',
+            'n' => '\n',
+            't' => '\t',
+            'u', @c=HexCode => c,
+            @c=.. => c,
+        }
+    }
 
-    StrChars((['"', '\\'].not(), ..).rep_opt().slice()) -> &'source str;
-    Str "string" ('"', StrChars.delim_by_opt(EscapeSeq).join(), '"') -> String;
+    StrChars -> &'source str {
+        (['"', '\\'].not(), ..).rep_opt().slice()
+    }
 
-    Null("null") -> JSONValue { JSONValue::Null };
+    Str "string" -> String { '"', StrChars.delim_by_opt(EscapeSeq).join(), '"' }
 
-    Digits(('0'..='9').rep());
+    Null -> JSONValue { "null" => JSONValue::Null }
 
-    Int "int" (@s=("-".opt(), Digits).slice()) -> JSONValue, ParseIntError {
-        Ok(JSONValue::Int(s.parse()?))
-    };
+    Digits { ('0'..='9').rep() }
 
-    Float "float" (@s=("-".opt(), Digits, ".", Digits).slice()) -> JSONValue, ParseFloatError {
-        Ok(JSONValue::Float(s.parse()?))
-    };
+    Int "int" -> JSONValue, ParseIntError {
+        @s=("-".opt(), Sep, Digits).slice() => Ok(JSONValue::Int(s.parse()?))
+    }
 
-    Bool "boolean" (pmatch!{
-        "true" => JSONValue::Bool(true),
-        "false" => JSONValue::Bool(false),
-    }) -> JSONValue;
+    Float "float" -> JSONValue, ParseFloatError {
+        @s=("-".opt(), Digits, ".", Digits).slice() => Ok(JSONValue::Float(s.parse()?))
+    }
 
-    Comma(",".pad());
-    List "list" (@l=Value.delim_by_opt(Comma).collect().pad().wrapped("[", "]")) -> JSONValue { JSONValue::List(l) };
+    Bool "boolean" -> JSONValue {
+        "true" => JSONValue::Bool(true);
+        "false" => JSONValue::Bool(false);
+    }
 
-    MapEntry "entry pair" ((Str, ":".pad(), Value)) -> (String, JSONValue);
-    Map "object" (@m=MapEntry.delim_by_opt(Comma).collect().pad().wrapped("{", "}")) -> JSONValue { JSONValue::Map(m) };
+    Comma { ",".pad() }
 
-    pub Value(plookahead! { <JSONValue>
-        '[' => List,
-        '{' => Map,
-        't' | 'f' => Bool,
-        '-' | '0'..='9' => Float.or(Int),
-        'n' => Null,
-        '"' => Str.map(JSONValue::String),
-    }) -> JSONValue;
+    List "list" -> JSONValue {
+        @l=Value.delim_by_opt(Comma).collect().pad().wrapped("[", "]") => JSONValue::List(l)
+    }
+
+    MapEntry -> (String, JSONValue) { Str, ":".pad(), Value }
+    Map -> JSONValue {
+        @m=MapEntry.delim_by_opt(Comma).collect().pad().wrapped("{", "}") => JSONValue::Map(m)
+    }
+
+    pub Value -> JSONValue { Map; List; Bool; Float; Int; Null; Str.map(JSONValue::String) }
 }
 
 fn main() {

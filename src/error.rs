@@ -203,7 +203,6 @@ impl ErrorHandler for ErrorCell {
     where
         E: Display + 'static,
     {
-        println!("{err}: {loc:?} ({})", self.label.unwrap_or_default());
         if loc.end <= self.start {
             return;
         }

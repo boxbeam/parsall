@@ -1,4 +1,6 @@
-use parsall::prelude::*;
+use std::num::ParseFloatError;
+
+use parsall::{parsers, prelude::*};
 
 fn operate(l: f64, o: Operation, r: f64) -> f64 {
     match o {
@@ -17,22 +19,32 @@ enum Operation {
 }
 
 parsers! {
-    Digits(('0'..='9').rep_opt());
-    Float((Digits, ('.', Digits).opt()).slice().try_map(str::parse)) -> f64;
+    Digits {('0'..='9').rep_opt()}
 
-    Op(pmatch! {
-        "+" => Operation::Add,
-        "-" => Operation::Sub,
-        "/" => Operation::Div,
-        "*" => Operation::Mul,
-    }) -> Operation;
+    Float -> f64, ParseFloatError {
+        @s=(Digits, ('.', Digits).opt()).slice() => s.parse()
+    }
 
-    Add(Mul.delim_by((['+', '-'].lookahead(), Op).pad()).reduce(operate)) -> f64;
-    Mul(Term.delim_by((['*', '/'].lookahead(), Op).pad()).reduce(operate)) -> f64;
-    Neg('-', Sep, Term.map(|i| -i)) -> f64;
-    Term(Neg.or(Float).or(Expr.pad().wrapped("(", ")"))) -> f64;
+    Op -> Operation {
+        "+" => Operation::Add;
+        "-" => Operation::Sub;
+        "/" => Operation::Div;
+        "*" => Operation::Mul;
+    }
 
-    pub Expr(Add) -> f64;
+    Add -> f64 {
+        Mul.delim_by( (['+', '-'].lookahead(), Op).pad() ).reduce(operate)
+    }
+
+    Mul -> f64 {
+        Term.delim_by( (['*', '/'].lookahead(), Op).pad() ).reduce(operate)
+    }
+
+    Neg -> f64 { "-", Sep, @t=Term => -t }
+
+    Term -> f64 { Neg; Float; Expr.pad().wrapped("(", ")") }
+
+    pub Expr -> f64 { Add }
 }
 
 fn main() {

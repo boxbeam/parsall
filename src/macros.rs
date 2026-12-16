@@ -1,11 +1,11 @@
 pub use {
     crate::err_type, crate::keep_type, crate::map_or_try_map, crate::names_pattern,
-    crate::not_drop, crate::or, crate::p, crate::parser, crate::parsers, crate::plookahead,
-    crate::pmatch, crate::ret_type,
+    crate::not_drop, crate::or, crate::p, crate::plookahead, crate::pmatch, crate::ret_type,
 };
 
 #[macro_export]
 macro_rules! or {
+    () => {""};
     ($val:expr) => {
         $val
     };
@@ -27,7 +27,7 @@ macro_rules! not_drop {
         $parser.drop()
     };
     ($parser:expr, $name:ident) => {
-        $parser
+        $parser.keep()
     };
 }
 
@@ -96,60 +96,109 @@ macro_rules! label_parser {
 }
 
 #[macro_export]
-macro_rules! parser {
-    ($vis:vis $name:ident $($label:literal)? ($( $(@ $match_name:ident =)? $parser:expr),*) -> $ret:ty $(, $err_ret:ty)? $block:block) => {
-        #[allow(non_camel_case_types)]
-        struct $name;
-
-        impl $crate::prelude::Parser<()> for $name {
-            type Output<'source> = $ret;
-            type Kind = Keep;
-
-            fn parse<'source>(
-                &mut self,
-                input: $crate::Input<'source>,
-                errs: &mut impl $crate::error::ErrorHandler,
-                ctx: &mut (),
-            ) -> $crate::prelude::ParserResult<$ret> {
-                let (__len, val) = $crate::prelude::Parser::parse(&mut $crate::label_parser!($crate::map_or_try_map!(
-                    $($err_ret)? |
-                    $crate::p!($($crate::not_drop!($parser $(, $match_name)?)),*) ;
-                    $crate::names_pattern!($($($match_name ,)?)*) => $block
-                ), $($label)?), input, errs, ctx)?;
-                Some((__len, val))
-            }
-        }
+macro_rules! parser_arm {
+    ( $($err_ret:ty)? |  $($(@ $var_name:ident =)? $pat:expr),+ => $eval:expr ) => {
+        $crate::map_or_try_map!(
+            $($err_ret)? |
+            $crate::p!($($crate::not_drop!($pat $(, $var_name)?)),*) ;
+            $crate::names_pattern!($( $( $var_name, )? )+) => { $eval }
+        )
     };
-    ($vis:vis $name:ident $($label:literal)? ($( $parser:expr),*) $(-> $ret:ty $(, $err_ret:ty)?)?) => {
+    ( $($err_ret:ty)? | $($pat:expr),+ ) => {
+        $crate::p!($($pat),+)
+    };
+}
+
+#[macro_export]
+macro_rules! parser2_inner {
+    ($vis:vis $name:ident $($label:literal)? -> $ret:ty , $err_ret:ty {
+        $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
+    }) => {
         #[allow(non_camel_case_types)]
         $vis struct $name;
 
         impl $crate::prelude::Parser<()> for $name {
-            type Output<'source> = $crate::ret_type!($($ret)?);
-            type Kind = $crate::keep_type!($($ret)?);
+            type Output<'source> = $crate::ret_type!($ret);
+            type Kind = $crate::keep_type!($ret);
 
             fn parse<'source>(
                 &mut self,
                 input: $crate::Input<'source>,
-                errs: &mut impl $crate::error::ErrorHandler,
+                errs: &mut impl $crate::prelude::ErrorHandler,
                 ctx: &mut (),
-            ) -> $crate::prelude::ParserResult<$crate::ret_type!($($ret)?)> {
-                let (__len, val) = $crate::prelude::Parser::parse(
-                    &mut $crate::label_parser!($crate::p!( $($parser),* ), $($label)?),
-                    input,
-                    errs,
-                    ctx
-                )?;
-                Some((__len, val))
+            ) -> $crate::prelude::ParserResult<Self::Output<'source>> {
+                let mut __parser = $crate::or!(
+                    $(
+                        $crate::parser_arm!(
+                            $err_ret |
+                            $( $( @ $var_name = )? $pat ),+ $(=> $eval)?
+                        )
+                    ),*
+                );
+                let mut __parser = $crate::label_parser!(__parser, $($label)?);
+                $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
             }
         }
-    }
+    };
+    ($vis:vis $name:ident $($label:literal)? -> $ret:ty {
+            $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
+        }) => {
+            #[allow(non_camel_case_types)]
+            $vis struct $name;
+
+            impl $crate::prelude::Parser<()> for $name {
+                type Output<'source> = $crate::ret_type!($ret);
+                type Kind = $crate::keep_type!($ret);
+
+                fn parse<'source>(
+                    &mut self,
+                    input: $crate::Input<'source>,
+                    errs: &mut impl $crate::prelude::ErrorHandler,
+                    ctx: &mut (),
+                ) -> $crate::prelude::ParserResult<Self::Output<'source>> {
+                    let mut __parser = $crate::or!(
+                        $(
+                            $crate::parser_arm!(
+                                |
+                                $( $( @ $var_name = )? $pat ),+ $(=> $eval)?
+                            )
+                        ),*
+                    );
+                    let mut __parser = $crate::label_parser!(__parser, $($label)?);
+                    $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
+                }
+            }
+        }
+}
+
+#[macro_export]
+macro_rules! parser {
+    ($vis:vis $name:ident $($label:literal)? -> $ret:ty $( , $err_ret:ty )? {
+        $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
+    }) => {
+        $crate::parser2_inner!($vis $name $($label)? -> $ret $( , $err_ret )? {
+            $( $( $(@ $var_name =)? $pat ),+ $(=> $eval)? );*
+        });
+    };
+    ($vis:vis $name:ident $($label:literal)? {
+        $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
+    }) => {
+        $crate::parser2_inner!($vis $name $($label)? -> () {
+            $( $( $(@ $var_name =)? $pat ),+ $(=> $eval)? );*
+        });
+    };
 }
 
 #[macro_export]
 macro_rules! parsers {
-    ($($vis:vis $name:ident $($label:literal)? ($($tt:tt)*) $(-> $ret:ty $(, $err_ret:ty)?)? $($block:block)? ;)* ) => {
-        $( $crate::parser!( $vis $name $($label)? ( $($tt)* ) $(-> $ret $(, $err_ret)?)? $($block)? ); )+
+    ($($vis:vis $name:ident $($label:literal)? $(-> $ret:ty $(, $err_ret:ty)? )? {
+        $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
+    } $(;)?)*) => {
+        $(
+            $crate::parser!($vis $name $($label)? $(-> $ret $(, $err_ret)?)? {
+                $( $( $(@ $var_name =)? $pat ),+ $(=> $eval)? );*
+            });
+        )*
     };
 }
 

@@ -333,6 +333,33 @@ pub trait Parser<Ctx = ()> {
     }
 
     #[inline(always)]
+    fn keep(self) -> impl for<'a> Parser<Ctx, Output<'a> = Self::Output<'a>, Kind = Keep>
+    where
+        Self: Sized,
+    {
+        struct Drop<P> {
+            p: P,
+        }
+        impl<P, C> Parser<C> for Drop<P>
+        where
+            P: Parser<C>,
+        {
+            type Output<'a> = P::Output<'a>;
+            type Kind = Keep;
+
+            fn parse<'a>(
+                &mut self,
+                input: Input<'a>,
+                errs: &mut impl ErrorHandler,
+                ctx: Context<C>,
+            ) -> ParserResult<Self::Output<'a>> {
+                self.p.parse(input, errs, ctx)
+            }
+        }
+        Drop { p: self }
+    }
+
+    #[inline(always)]
     fn slice(self) -> impl for<'a> Parser<Ctx, Output<'a> = &'a str, Kind = Keep>
     where
         Self: Sized,
