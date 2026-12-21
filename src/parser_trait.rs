@@ -7,40 +7,6 @@ use crate::{
     repeating::{Delimited, Repeat},
 };
 
-fn parser<Kind, F, T, C>(f: F) -> impl for<'a> Parser<C, Output<'a> = T, Kind = Kind>
-where
-    Kind: OutputMode,
-    F: for<'a> FnMut(Input<'a>, &'a mut ErrorStack, &mut C) -> ParserResult<T>,
-{
-    struct FunctionParser<F, T, K> {
-        f: F,
-        phantom: PhantomData<(T, K)>,
-    }
-
-    impl<F, T, K, C> Parser<C> for FunctionParser<F, T, K>
-    where
-        F: for<'a> FnMut(Input<'a>, &'a mut ErrorStack, &mut C) -> ParserResult<T>,
-        K: OutputMode,
-    {
-        type Output<'a> = T;
-        type Kind = K;
-
-        fn parse<'a>(
-            &mut self,
-            input: Input<'a>,
-            errs: &mut ErrorStack,
-            ctx: Context<C>,
-        ) -> ParserResult<Self::Output<'a>> {
-            (self.f)(input, errs, ctx)
-        }
-    }
-
-    FunctionParser {
-        f,
-        phantom: PhantomData,
-    }
-}
-
 pub trait Parser<Ctx = ()> {
     type Output<'a>;
     type Kind: OutputMode;
@@ -228,35 +194,31 @@ pub trait Parser<Ctx = ()> {
         Self: Sized,
         F: for<'a> Fn(Self::Output<'a>) -> V,
     {
-        // struct Map<P, F> {
-        //     p: P,
-        //     f: F,
-        // }
+        struct Map<P, F> {
+            p: P,
+            f: F,
+        }
 
-        // impl<P, F, V, C> Parser<C> for Map<P, F>
-        // where
-        //     P: Parser<C>,
-        //     F: for<'a> Fn(P::Output<'a>) -> V,
-        // {
-        //     type Kind = Keep;
-        //     type Output<'a> = V;
-        //     fn parse(
-        //         &mut self,
-        //         input: Input,
-        //         errs: &mut ErrorStack,
-        //         ctx: Context<C>,
-        //     ) -> ParserResult<V> {
-        //         self.p
-        //             .parse(input, errs, ctx)
-        //             .map(|(len, val)| (len, (self.f)(val)))
-        //     }
-        // }
+        impl<P, F, V, C> Parser<C> for Map<P, F>
+        where
+            P: Parser<C>,
+            F: for<'a> Fn(P::Output<'a>) -> V,
+        {
+            type Kind = Keep;
+            type Output<'a> = V;
+            fn parse(
+                &mut self,
+                input: Input,
+                errs: &mut ErrorStack,
+                ctx: Context<C>,
+            ) -> ParserResult<V> {
+                self.p
+                    .parse(input, errs, ctx)
+                    .map(|(len, val)| (len, (self.f)(val)))
+            }
+        }
 
-        // Map { p: self, f }
-        parser(move |input, errs, ctx| {
-            self.parse(input, errs, ctx)
-                .map(|(len, val)| (len, (f)(val)))
-        })
+        Map { p: self, f }
     }
 
     #[inline(always)]
