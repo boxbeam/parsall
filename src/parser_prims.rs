@@ -3,7 +3,7 @@ use std::ops::{RangeFull, RangeInclusive};
 use crate::{
     Context, Input, ParseError, ParserResult,
     error::ErrorStack,
-    output::{Ignore, Keep},
+    output::{Ignore, Keep, OutputMode},
     parser,
     parser_trait::{FixedLengthParser, Parser},
 };
@@ -191,6 +191,41 @@ pub fn char_filter(
         }
     }
     Filter { f: filter }
+}
+
+pub struct Then<P1, P2> {
+    pub l: P1,
+    pub r: P2,
+}
+
+impl<P1, P2, C> Parser<C> for Then<P1, P2>
+where
+    P1: Parser<C>,
+    P2: Parser<C>,
+{
+    type Kind = <P1::Kind as OutputMode>::NextMode<P2::Kind>;
+    type Output<'a> = <P1::Kind as OutputMode>::Output<P2::Kind, P1::Output<'a>, P2::Output<'a>>;
+    fn parse<'a>(
+        &mut self,
+        input: Input<'a>,
+        errs: &mut ErrorStack,
+        ctx: Context<C>,
+    ) -> ParserResult<Self::Output<'a>> {
+        let (l_len, l_val) = self.l.parse(input, errs, ctx)?;
+        let (r_len, r_val) = self.r.parse(input.skip(l_len), errs, ctx)?;
+        let output = P1::Kind::chain(l_val, r_val);
+        Some((l_len + r_len, output))
+    }
+}
+
+impl<P1, P2, C> FixedLengthParser<C> for Then<P1, P2>
+where
+    P1: FixedLengthParser<C>,
+    P2: FixedLengthParser<C>,
+{
+    fn parsed_len(&self) -> usize {
+        self.l.parsed_len() + self.r.parsed_len()
+    }
 }
 
 parser!(pub Sep {char_filter(|c: char| c.is_whitespace()).rep().opt().drop()});

@@ -7,7 +7,6 @@ use std::{
 #[derive(Debug, PartialEq)]
 pub enum JSONValue {
     String(String),
-    Int(i64),
     Float(f64),
     Bool(bool),
     Null,
@@ -44,12 +43,8 @@ parsers! {
 
     Digits { ('0'..='9').rep() }
 
-    Int "int" -> JSONValue, ParseIntError {
-        @s=("-".opt(), Sep, Digits).slice() => Ok(JSONValue::Int(s.parse()?))
-    }
-
     Float "float" -> JSONValue, ParseFloatError {
-        @s=("-".opt(), Digits, ".", Digits).slice() => Ok(JSONValue::Float(s.parse()?))
+        @s=("-".opt(), Digits, (".", Digits).opt()).slice() => Ok(JSONValue::Float(s.parse()?))
     }
 
     Bool "boolean" -> JSONValue {
@@ -68,15 +63,9 @@ parsers! {
         @m=MapEntry.delim_by_opt(Comma).collect().pad().wrapped("{", "}") => JSONValue::Map(m)
     }
 
-    pub Value -> JSONValue { Map; List; Bool; Float; Int; Null; Str.map(JSONValue::String) }
+    pub Value -> JSONValue { Map; List; Bool; Float; Null; Str.map(JSONValue::String) }
 }
 
 fn main() {
-    let input = "[1.]";
-    let mut errs = ErrorStack::new();
-    let v = Value.parse(input.into(), &mut errs, &mut ());
-    for i in 0..errs.current_state() {
-        println!("{:?}", errs.get(i));
-    }
-    println!("{v:?}");
+    Parser::repl(Value);
 }

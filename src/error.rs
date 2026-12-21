@@ -1,4 +1,5 @@
 use std::{
+    cmp::Ordering,
     error::Error,
     fmt::{Debug, Display},
     ops::{Range, RangeInclusive},
@@ -60,6 +61,7 @@ struct VTable {
 pub struct ErrorStack {
     alloc: Vec<u8>,
     len: usize,
+    deepest: usize,
     entries: Vec<ErrorEntry>,
 }
 
@@ -77,11 +79,24 @@ impl ErrorStack {
         Self {
             alloc: vec![],
             len: 0,
+            deepest: 0,
             entries: vec![],
         }
     }
 
     pub fn error<E: Display>(&mut self, err: E, loc: Range<usize>) {
+        match loc.end.cmp(&self.deepest) {
+            Ordering::Less => (),
+            Ordering::Equal => self.push(err, loc),
+            Ordering::Greater => {
+                self.deepest = loc.end;
+                self.reset(0);
+                self.push(err, loc);
+            }
+        }
+    }
+
+    fn push<E: Display>(&mut self, err: E, loc: Range<usize>) {
         let min_bytes = self.len + std::mem::size_of_val(&err);
         self.alloc.reserve(min_bytes);
         let ptr: *mut E = unsafe { self.alloc.as_mut_ptr().offset(self.len as isize).cast() };

@@ -1,4 +1,7 @@
-use crate::{output::OutputMode, prelude::Parser};
+use crate::{
+    output::OutputMode,
+    prelude::{FixedLengthParser, Parser},
+};
 
 struct MutRefParser<'a, P>(&'a mut P);
 
@@ -70,3 +73,29 @@ impl_parser_tuple!(A, B, C, D, E, F, G, H, I; x = x.0, x.1, x.2, x.3, x.4, x.5, 
 impl_parser_tuple!(A, B, C, D, E, F, G, H, I, J; x = x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9);
 impl_parser_tuple!(A, B, C, D, E, F, G, H, I, J, K; x = x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10);
 impl_parser_tuple!(A, B, C, D, E, F, G, H, I, J, K, L; x = x.0, x.1, x.2, x.3, x.4, x.5, x.6, x.7, x.8, x.9, x.10, x.11);
+
+macro_rules! impl_fixed_length_parser_tuple {
+    ($($a:ident),+) => {
+        impl<$($a),+, Ctx> FixedLengthParser<Ctx> for ( $($a),+ ) where $( $a: FixedLengthParser<Ctx> ),+ {
+
+            fn parsed_len(&self) -> usize {
+                #[allow(non_snake_case)]
+                let ($($a),+) = &self;
+                $( $a.parsed_len() + )+ 0
+            }
+
+        }
+    }
+}
+
+impl_fixed_length_parser_tuple!(A, B);
+impl_fixed_length_parser_tuple!(A, B, C);
+impl_fixed_length_parser_tuple!(A, B, C, D);
+impl_fixed_length_parser_tuple!(A, B, C, D, E);
+impl_fixed_length_parser_tuple!(A, B, C, D, E, F);
+impl_fixed_length_parser_tuple!(A, B, C, D, E, F, G);
+impl_fixed_length_parser_tuple!(A, B, C, D, E, F, G, H);
+impl_fixed_length_parser_tuple!(A, B, C, D, E, F, G, H, I);
+impl_fixed_length_parser_tuple!(A, B, C, D, E, F, G, H, I, J);
+impl_fixed_length_parser_tuple!(A, B, C, D, E, F, G, H, I, J, K);
+impl_fixed_length_parser_tuple!(A, B, C, D, E, F, G, H, I, J, K, L);

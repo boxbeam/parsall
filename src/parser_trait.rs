@@ -1,9 +1,10 @@
-use std::{fmt::Display, io::Write, marker::PhantomData};
+use std::{fmt::Display, io::Write, marker::PhantomData, ops::Range};
 
 use crate::{
     Context, Input, ParseError, ParserResult,
     error::ErrorStack,
     output::{Ignore, Keep, OptionalOutput, OutputMode},
+    parser_prims::Then,
     repeating::{Delimited, Repeat},
 };
 
@@ -18,7 +19,10 @@ pub trait Parser<Ctx = ()> {
         ctx: Context<Ctx>,
     ) -> ParserResult<Self::Output<'a>>;
 
-    fn try_match<'a>(&mut self, input: &'a str) -> Result<Self::Output<'a>, Vec<String>>
+    fn try_match<'a>(
+        &mut self,
+        input: &'a str,
+    ) -> Result<Self::Output<'a>, Vec<(String, Range<usize>)>>
     where
         Ctx: Default,
     {
@@ -27,11 +31,14 @@ pub trait Parser<Ctx = ()> {
         let mut errs = ErrorStack::new();
         match self.parse(input, &mut errs, &mut ctx) {
             Some((_, e)) => Ok(e),
-            None => Err(errs.iter().map(|(s, _)| s).collect()),
+            None => Err(errs.iter().collect()),
         }
     }
 
-    fn try_match_full<'a>(&mut self, input: &'a str) -> Result<Self::Output<'a>, Vec<String>>
+    fn try_match_full<'a>(
+        &mut self,
+        input: &'a str,
+    ) -> Result<Self::Output<'a>, Vec<(String, Range<usize>)>>
     where
         Ctx: Default,
     {
@@ -40,7 +47,7 @@ pub trait Parser<Ctx = ()> {
         let mut errs = ErrorStack::new();
         match self.parse(input, &mut errs, &mut ctx) {
             Some((len, e)) if len == input.src.len() => Ok(e),
-            _ => Err(errs.iter().map(|(s, _)| s).collect()),
+            _ => Err(errs.iter().collect()),
         }
     }
 
@@ -421,32 +428,6 @@ pub trait Parser<Ctx = ()> {
         Self: Sized,
         P: Parser<Ctx>,
     {
-        struct Then<P1, P2> {
-            l: P1,
-            r: P2,
-        }
-
-        impl<P1, P2, C> Parser<C> for Then<P1, P2>
-        where
-            P1: Parser<C>,
-            P2: Parser<C>,
-        {
-            type Kind = <P1::Kind as OutputMode>::NextMode<P2::Kind>;
-            type Output<'a> =
-                <P1::Kind as OutputMode>::Output<P2::Kind, P1::Output<'a>, P2::Output<'a>>;
-            fn parse<'a>(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output<'a>> {
-                let (l_len, l_val) = self.l.parse(input, errs, ctx)?;
-                let (r_len, r_val) = self.r.parse(input.skip(l_len), errs, ctx)?;
-                let output = P1::Kind::chain(l_val, r_val);
-                Some((l_len + r_len, output))
-            }
-        }
-
         Then { l: self, r: other }
     }
 
@@ -579,11 +560,13 @@ pub trait Parser<Ctx = ()> {
                 errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
+                let state = errs.current_state();
                 let result = self.p.parse(input, errs, ctx);
                 if result.is_some() {
                     errs.error(ParseError::UnexpectedToken, input.cur..input.cur);
                     None
                 } else {
+                    errs.reset(state);
                     Some((0, ()))
                 }
             }
@@ -668,7 +651,7 @@ pub trait FixedLengthParser<C>: Parser<C> {
     }
 
     #[inline(always)]
-    fn negative_lookbehind(self) -> impl for<'a> Parser<C, Output<'a> = (), Kind = Ignore>
+    fn not_lookbehind(self) -> impl for<'a> Parser<C, Output<'a> = (), Kind = Ignore>
     where
         Self: Sized,
     {
