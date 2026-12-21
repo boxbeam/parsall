@@ -44,122 +44,32 @@ impl Display for ParseError {
 #[derive(Debug)]
 pub struct ErrorLocation<E>(pub E, pub Range<usize>);
 
-struct VTable {
-    display: unsafe fn(*const ()) -> String,
-    drop: unsafe fn(*mut ()),
-    empty: bool,
-}
-
-pub struct ErrorCell {
-    alloc: ErrorCellAlloc,
-    vtable: &'static VTable,
-    label: Option<&'static str>,
-    start: usize,
-}
-
-struct ErrorCellAlloc(Vec<u128>);
-
-impl ErrorCellAlloc {
-    fn new() -> Self {
-        Self(Vec::with_capacity(50).into())
-    }
-
-    fn ensure_capacity<T>(&mut self) {
-        self.0
-            .reserve(std::mem::size_of::<T>() / std::mem::size_of::<u128>());
-    }
-
-    fn ptr_mut(&mut self) -> *mut () {
-        self.0.as_mut_ptr() as *mut ()
-    }
-
-    fn ptr(&self) -> *const () {
-        self.0.as_ptr() as *const ()
-    }
-}
-
-impl ErrorCell {
-    pub fn new() -> ErrorCell {
-        ErrorCell {
-            alloc: ErrorCellAlloc::new(),
-            vtable: &VTable {
-                display: |_| "".into(),
-                drop: |_| {},
-                empty: true,
-            },
-            label: None,
-            start: 0,
-        }
-    }
-
-    pub fn replace<E: Display + 'static>(&mut self, err: E) {
-        unsafe { (self.vtable.drop)(self.alloc.ptr_mut()) };
-        self.alloc.ensure_capacity::<E>();
-        self.vtable = &VTable {
-            display: |data| unsafe {
-                let data = (data as *mut E).as_mut_unchecked();
-                let str = data.to_string();
-                str
-            },
-            drop: |data| unsafe {
-                let data = data as *mut E;
-                std::ptr::drop_in_place(data);
-            },
-            empty: false,
-        };
-        unsafe { (self.alloc.ptr_mut() as *mut E).write(err) };
-    }
-
-    pub fn display(&self) -> Option<String> {
-        if self.vtable.empty {
-            None
-        } else {
-            let str = unsafe { (self.vtable.display)(self.alloc.ptr()) };
-            let str = match self.label {
-                Some(label) => format!("{str} ({label})"),
-                None => str,
-            };
-            Some(str)
-        }
-    }
-}
-
-impl Drop for ErrorCell {
-    fn drop(&mut self) {
-        if self.vtable.empty {
-            return;
-        }
-        unsafe { (self.vtable.drop)(self.alloc.ptr_mut()) };
-    }
-}
-
 struct ErrorEntry {
     offset: u32,
-    vtable: ErrorStackVTable,
+    vtable: VTable,
     loc: Range<usize>,
 }
 
 #[derive(Clone, Copy)]
-struct ErrorStackVTable {
+struct VTable {
     display: unsafe fn(*const ()) -> String,
     drop: unsafe fn(*mut ()),
-    size: usize,
 }
 
+#[derive(Default)]
 pub struct ErrorStack {
     alloc: Vec<u8>,
     len: usize,
     entries: Vec<ErrorEntry>,
 }
 
-const fn vtable<E>() -> &'static ErrorStackVTable
+const fn vtable<E>() -> &'static VTable
 where
     E: Display,
 {
-    &ErrorStackVTable {
+    &VTable {
         display: |p| unsafe { (p as *mut E).read_unaligned().to_string() },
         drop: |p| unsafe { drop((p as *mut E).read_unaligned()) },
-        size: std::mem::size_of::<E>(),
     }
 }
 impl ErrorStack {
