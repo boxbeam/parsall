@@ -5,7 +5,7 @@ use std::{
 
 use crate::{
     Input,
-    error::ErrorHandler,
+    error::ErrorStack,
     output::{Ignore, Keep},
     parser_trait::Parser,
     prelude::ParserResult,
@@ -25,7 +25,7 @@ where
     fn parse<'a>(
         &mut self,
         input: Input<'a>,
-        errs: &mut impl ErrorHandler,
+        errs: &mut ErrorStack,
         ctx: crate::prelude::Context<()>,
     ) -> ParserResult<Self::Output<'a>> {
         let mut offset = 0;
@@ -67,7 +67,7 @@ where
             fn parse<'a>(
                 &mut self,
                 input: crate::Input<'a>,
-                errs: &mut impl crate::prelude::ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: crate::prelude::Context<()>,
             ) -> ParserResult<Self::Output<'a>> {
                 let mut init = self.init.clone();
@@ -111,18 +111,17 @@ where
     where
         for<'a> C: FromIterator<P::Output<'a>>,
     {
-        struct ParserIter<'a, P, E> {
+        struct ParserIter<'a, P> {
             offset: &'a mut usize,
             input: Input<'a>,
-            errs: &'a mut E,
+            errs: &'a mut ErrorStack,
             parser: &'a mut P,
             phantom: PhantomData<&'a ()>,
         }
 
-        impl<'a, P, E> Iterator for ParserIter<'a, P, E>
+        impl<'a, P> Iterator for ParserIter<'a, P>
         where
             P: Parser,
-            E: ErrorHandler,
         {
             type Item = P::Output<'a>;
 
@@ -150,7 +149,7 @@ where
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: crate::prelude::Context<()>,
             ) -> ParserResult<Self::Output<'a>> {
                 if REQUIRED {
@@ -235,7 +234,7 @@ where
             fn parse<'a>(
                 &mut self,
                 input: crate::Input<'a>,
-                errs: &mut impl crate::prelude::ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: crate::prelude::Context<()>,
             ) -> ParserResult<Self::Output<'a>> {
                 let (mut offset, mut l) = self.parser.parse(input, errs, ctx)?;
@@ -270,7 +269,7 @@ where
     fn parse<'a>(
         &mut self,
         input: Input<'a>,
-        errs: &mut impl ErrorHandler,
+        errs: &mut ErrorStack,
         ctx: crate::prelude::Context<()>,
     ) -> ParserResult<Self::Output<'a>> {
         let mut offset = 0;
@@ -311,19 +310,18 @@ where
     where
         for<'a> C: FromIterator<Elem::Output<'a>>,
     {
-        struct DelimParserIter<'a, E, Elem, Delim> {
+        struct DelimParserIter<'a, Elem, Delim> {
             input: Input<'a>,
-            errs: &'a mut E,
+            errs: &'a mut ErrorStack,
             offset: &'a mut usize,
             elem: &'a mut Elem,
             delim: &'a mut Delim,
         }
 
-        impl<'a, E, Elem, Delim> Iterator for DelimParserIter<'a, E, Elem, Delim>
+        impl<'a, Elem, Delim> Iterator for DelimParserIter<'a, Elem, Delim>
         where
             Elem: Parser,
             Delim: Parser,
-            E: ErrorHandler,
         {
             type Item = Elem::Output<'a>;
 
@@ -355,7 +353,7 @@ where
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: crate::prelude::Context<()>,
             ) -> ParserResult<Self::Output<'a>> {
                 let (mut offset, elem) = match self.elem.parse(input, errs, ctx) {
@@ -407,7 +405,7 @@ where
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: crate::prelude::Context<()>,
             ) -> ParserResult<Self::Output<'a>> {
                 {
@@ -479,7 +477,7 @@ where
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: crate::prelude::Context<()>,
             ) -> ParserResult<Self::Output<'a>> {
                 let (mut offset, mut val) = self.elem.parse(input, errs, ctx)?;
@@ -529,7 +527,7 @@ where
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: crate::prelude::Context<()>,
             ) -> ParserResult<Self::Output<'a>> {
                 todo!()

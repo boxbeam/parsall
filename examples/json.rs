@@ -72,5 +72,11 @@ parsers! {
 }
 
 fn main() {
-    Parser::repl(Value)
+    let input = "\"hi\"";
+    let mut errs = ErrorStack::new();
+    let v = Value.parse(input.into(), &mut errs, &mut ());
+    for i in 0..errs.len() {
+        println!("{:?}", errs.get(i));
+    }
+    println!("{v:?}");
 }

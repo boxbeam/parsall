@@ -2,10 +2,44 @@ use std::{fmt::Display, io::Write, marker::PhantomData};
 
 use crate::{
     Context, Input, ParseError, ParserResult,
-    error::{ErrorCell, ErrorHandler},
+    error::{ErrorCell, ErrorHandler, ErrorStack},
     output::{Ignore, Keep, OptionalOutput, OutputMode},
     repeating::{Delimited, Repeat},
 };
+
+fn parser<Kind, F, T, C>(f: F) -> impl for<'a> Parser<C, Output<'a> = T, Kind = Kind>
+where
+    Kind: OutputMode,
+    F: for<'a> FnMut(Input<'a>, &'a mut ErrorStack, &mut C) -> ParserResult<T>,
+{
+    struct FunctionParser<F, T, K> {
+        f: F,
+        phantom: PhantomData<(T, K)>,
+    }
+
+    impl<F, T, K, C> Parser<C> for FunctionParser<F, T, K>
+    where
+        F: for<'a> FnMut(Input<'a>, &'a mut ErrorStack, &mut C) -> ParserResult<T>,
+        K: OutputMode,
+    {
+        type Output<'a> = T;
+        type Kind = K;
+
+        fn parse<'a>(
+            &mut self,
+            input: Input<'a>,
+            errs: &mut ErrorStack,
+            ctx: Context<C>,
+        ) -> ParserResult<Self::Output<'a>> {
+            (self.f)(input, errs, ctx)
+        }
+    }
+
+    FunctionParser {
+        f,
+        phantom: PhantomData,
+    }
+}
 
 pub trait Parser<Ctx = ()> {
     type Output<'a>;
@@ -14,33 +48,33 @@ pub trait Parser<Ctx = ()> {
     fn parse<'a>(
         &mut self,
         input: Input<'a>,
-        errs: &mut impl ErrorHandler,
+        errs: &mut ErrorStack,
         ctx: Context<Ctx>,
     ) -> ParserResult<Self::Output<'a>>;
 
-    fn try_match<'a>(&mut self, input: &'a str) -> Result<Self::Output<'a>, Option<String>>
+    fn try_match<'a>(&mut self, input: &'a str) -> Result<Self::Output<'a>, Vec<String>>
     where
         Ctx: Default,
     {
         let input = Input { src: input, cur: 0 };
         let mut ctx = Default::default();
-        let mut errs = ErrorCell::new();
+        let mut errs = ErrorStack::new();
         match self.parse(input, &mut errs, &mut ctx) {
             Some((_, e)) => Ok(e),
-            None => Err(errs.display()),
+            None => Err(errs.iter().map(|(s, _)| s).collect()),
         }
     }
 
-    fn try_match_full<'a>(&mut self, input: &'a str) -> Result<Self::Output<'a>, Option<String>>
+    fn try_match_full<'a>(&mut self, input: &'a str) -> Result<Self::Output<'a>, Vec<String>>
     where
         Ctx: Default,
     {
         let input = Input { src: input, cur: 0 };
         let mut ctx = Default::default();
-        let mut errs = ErrorCell::new();
+        let mut errs = ErrorStack::new();
         match self.parse(input, &mut errs, &mut ctx) {
             Some((len, e)) if len == input.src.len() => Ok(e),
-            _ => Err(errs.display()),
+            _ => Err(errs.iter().map(|(s, _)| s).collect()),
         }
     }
 
@@ -102,7 +136,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<P1::Output<'a>> {
                 let parsed = self.l.parse(input, errs, ctx);
@@ -138,7 +172,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 let result = self.p.parse(input, errs, ctx);
@@ -153,36 +187,76 @@ pub trait Parser<Ctx = ()> {
     }
 
     #[inline(always)]
-    fn map<F, V>(self, f: F) -> impl for<'a> Parser<Ctx, Output<'a> = V, Kind = Keep>
+    fn reset_errs_on_success(
+        self,
+    ) -> impl for<'a> Parser<Ctx, Output<'a> = Self::Output<'a>, Kind = Self::Kind>
+    where
+        Self: Sized,
+    {
+        struct ResetOnSuccess<P> {
+            p: P,
+        }
+
+        impl<P, C> Parser<C> for ResetOnSuccess<P>
+        where
+            P: Parser<C>,
+        {
+            type Output<'a> = P::Output<'a>;
+            type Kind = P::Kind;
+
+            fn parse<'a>(
+                &mut self,
+                input: Input<'a>,
+                errs: &mut ErrorStack,
+                ctx: Context<C>,
+            ) -> ParserResult<Self::Output<'a>> {
+                let state = errs.save_state();
+                let result = self.p.parse(input, errs, ctx);
+                if result.is_some() {
+                    errs.reset(state);
+                }
+                result
+            }
+        }
+
+        ResetOnSuccess { p: self }
+    }
+
+    #[inline(always)]
+    fn map<F, V>(mut self, f: F) -> impl for<'a> Parser<Ctx, Output<'a> = V, Kind = Keep>
     where
         Self: Sized,
         F: for<'a> Fn(Self::Output<'a>) -> V,
     {
-        struct Map<P, F> {
-            p: P,
-            f: F,
-        }
+        // struct Map<P, F> {
+        //     p: P,
+        //     f: F,
+        // }
 
-        impl<P, F, V, C> Parser<C> for Map<P, F>
-        where
-            P: Parser<C>,
-            F: for<'a> Fn(P::Output<'a>) -> V,
-        {
-            type Kind = Keep;
-            type Output<'a> = V;
-            fn parse(
-                &mut self,
-                input: Input,
-                errs: &mut impl ErrorHandler,
-                ctx: Context<C>,
-            ) -> ParserResult<V> {
-                self.p
-                    .parse(input, errs, ctx)
-                    .map(|(len, val)| (len, (self.f)(val)))
-            }
-        }
+        // impl<P, F, V, C> Parser<C> for Map<P, F>
+        // where
+        //     P: Parser<C>,
+        //     F: for<'a> Fn(P::Output<'a>) -> V,
+        // {
+        //     type Kind = Keep;
+        //     type Output<'a> = V;
+        //     fn parse(
+        //         &mut self,
+        //         input: Input,
+        //         errs: &mut ErrorStack,
+        //         ctx: Context<C>,
+        //     ) -> ParserResult<V> {
+        //         self.p
+        //             .parse(input, errs, ctx)
+        //             .map(|(len, val)| (len, (self.f)(val)))
+        //     }
+        // }
 
-        Map { p: self, f }
+        // Map { p: self, f }
+        parser(move |input, errs, ctx| {
+            self.parse(input, errs, ctx)
+                .map(|(len, val)| (len, (f)(val)))
+        })
     }
 
     #[inline(always)]
@@ -208,7 +282,7 @@ pub trait Parser<Ctx = ()> {
             fn parse(
                 &mut self,
                 input: Input,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<V> {
                 let (len, result) = self.p.parse(input, errs, ctx)?;
@@ -252,12 +326,10 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<Ctx>,
             ) -> ParserResult<Self::Output<'a>> {
-                let start = input.cur;
-                let mut errs_filtered = errs.filtered(|r| r.end > start);
-                match self.p.parse(input, &mut errs_filtered, ctx) {
+                match self.p.parse(input, errs, ctx) {
                     Some((len, elem)) => Some((len, P::Kind::convert(Some(elem)))),
                     None => Some((0, P::Kind::convert(None))),
                 }
@@ -288,7 +360,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<Ctx>,
             ) -> ParserResult<Self::Output<'a>> {
                 match self.p.parse(input, errs, ctx) {
@@ -322,7 +394,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 let (len, _) = self.p.parse(input, errs, ctx)?;
@@ -350,7 +422,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 self.p.parse(input, errs, ctx)
@@ -377,7 +449,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 let (len, _) = self.p.parse(input, errs, ctx)?;
@@ -439,7 +511,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 let (l_len, l_val) = self.l.parse(input, errs, ctx)?;
@@ -475,7 +547,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 _ctx: Context<()>,
             ) -> ParserResult<Self::Output<'a>> {
                 self.p.parse(input, errs, &mut self.c)
@@ -510,7 +582,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 Parser::parse(&mut self.before, input, errs, &mut ())?;
@@ -549,7 +621,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 let _ = self.p.parse(input, errs, ctx)?;
@@ -578,12 +650,10 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
-                let mut filtered = errs.filtered(|_| false);
-                let result = self.p.parse(input, &mut filtered, ctx);
-                drop(filtered);
+                let result = self.p.parse(input, errs, ctx);
                 if result.is_some() {
                     errs.error(ParseError::UnexpectedToken, input.cur..input.cur);
                     None
@@ -616,7 +686,7 @@ pub trait Parser<Ctx = ()> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 let mut pad = crate::parser_prims::Sep;
@@ -656,7 +726,7 @@ pub trait FixedLengthParser<C>: Parser<C> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 let new_input = Input {
@@ -689,7 +759,7 @@ pub trait FixedLengthParser<C>: Parser<C> {
             fn parse<'a>(
                 &mut self,
                 input: Input<'a>,
-                errs: &mut impl ErrorHandler,
+                errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 let new_input = Input {

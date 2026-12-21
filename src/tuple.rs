@@ -13,7 +13,7 @@ where
     fn parse<'b>(
         &mut self,
         input: crate::Input<'b>,
-        errs: &mut impl crate::prelude::ErrorHandler,
+        errs: &mut crate::error::ErrorStack,
         ctx: crate::Context<C>,
     ) -> crate::ParserResult<Self::Output<'b>> {
         self.0.parse(input, errs, ctx)
@@ -49,7 +49,7 @@ macro_rules! impl_parser_tuple {
             fn parse<'a>(
                 &mut self,
                 input: crate::Input<'a>,
-                errs: &mut impl crate::prelude::ErrorHandler,
+                errs: &mut $crate::error::ErrorStack,
                 ctx: crate::Context<Ctx>,
             ) -> crate::ParserResult<Self::Output<'a>> {
                 let $name = self;

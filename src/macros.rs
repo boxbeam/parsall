@@ -124,7 +124,7 @@ macro_rules! parser2_inner {
             fn parse<'source>(
                 &mut self,
                 input: $crate::Input<'source>,
-                errs: &mut impl $crate::prelude::ErrorHandler,
+                errs: &mut $crate::error::ErrorStack,
                 ctx: &mut (),
             ) -> $crate::prelude::ParserResult<Self::Output<'source>> {
                 let mut __parser = $crate::or!(
@@ -134,7 +134,7 @@ macro_rules! parser2_inner {
                             $( $( @ $var_name = )? $pat ),+ $(=> $eval)?
                         )
                     ),*
-                );
+                ).reset_errs_on_success();
                 let mut __parser = $crate::label_parser!(__parser, $($label)?);
                 $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
             }
@@ -153,7 +153,7 @@ macro_rules! parser2_inner {
                 fn parse<'source>(
                     &mut self,
                     input: $crate::Input<'source>,
-                    errs: &mut impl $crate::prelude::ErrorHandler,
+                    errs: &mut $crate::error::ErrorStack,
                     ctx: &mut (),
                 ) -> $crate::prelude::ParserResult<Self::Output<'source>> {
                     let mut __parser = $crate::or!(
@@ -163,7 +163,7 @@ macro_rules! parser2_inner {
                                 $( $( @ $var_name = )? $pat ),+ $(=> $eval)?
                             )
                         ),*
-                    );
+                    ).reset_errs_on_success();
                     let mut __parser = $crate::label_parser!(__parser, $($label)?);
                     $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
                 }
