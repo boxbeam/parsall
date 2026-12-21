@@ -2,7 +2,7 @@ use std::ops::{RangeFull, RangeInclusive};
 
 use crate::{
     Context, Input, ParseError, ParserResult,
-    error::{ErrorHandler, ErrorStack},
+    error::ErrorStack,
     output::{Ignore, Keep},
     parser,
     parser_trait::{FixedLengthParser, Parser},

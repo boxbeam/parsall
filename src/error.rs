@@ -41,20 +41,6 @@ impl Display for ParseError {
     }
 }
 
-pub trait ErrorHandler {
-    type Ticket;
-
-    fn save_state(&self) -> Self::Ticket;
-    fn reset(&mut self, state: Self::Ticket);
-
-    fn error<E>(&mut self, err: E, loc: Range<usize>)
-    where
-        E: Display + 'static;
-
-    fn label(&self) -> Option<&'static str>;
-    fn set_label(&mut self, label: &'static str);
-}
-
 #[derive(Debug)]
 pub struct ErrorLocation<E>(pub E, pub Range<usize>);
 
@@ -147,36 +133,6 @@ impl Drop for ErrorCell {
     }
 }
 
-impl ErrorHandler for ErrorCell {
-    type Ticket = ();
-
-    fn error<E>(&mut self, err: E, loc: Range<usize>)
-    where
-        E: Display + 'static,
-    {
-        if loc.end <= self.start {
-            return;
-        }
-        self.start = loc.end;
-        self.replace(err);
-        self.label = None;
-    }
-
-    fn label(&self) -> Option<&'static str> {
-        self.label.clone()
-    }
-
-    fn set_label(&mut self, label: &'static str) {
-        if self.label.is_none() {
-            self.label.replace(label);
-        }
-    }
-
-    fn save_state(&self) -> Self::Ticket {}
-
-    fn reset(&mut self, _state: Self::Ticket) {}
-}
-
 struct ErrorEntry {
     offset: u32,
     vtable: ErrorStackVTable,
@@ -238,12 +194,12 @@ impl ErrorStack {
         Some(unsafe { ((entry.vtable.display)(ptr), entry.loc.clone()) })
     }
 
-    pub fn len(&self) -> usize {
+    pub fn current_state(&self) -> usize {
         self.entries.len()
     }
 
-    pub fn truncate(&mut self, i: usize) {
-        if i >= self.len() {
+    pub fn reset(&mut self, i: usize) {
+        if i >= self.current_state() {
             return;
         }
         self.len = self.entries[i].offset as usize;
@@ -265,31 +221,6 @@ impl ErrorStack {
 
 impl Drop for ErrorStack {
     fn drop(&mut self) {
-        self.truncate(0);
-    }
-}
-
-impl ErrorHandler for ErrorStack {
-    type Ticket = usize;
-
-    fn error<E>(&mut self, err: E, loc: Range<usize>)
-    where
-        E: Display + 'static,
-    {
-        self.error(err, loc);
-    }
-
-    fn label(&self) -> Option<&'static str> {
-        None
-    }
-
-    fn set_label(&mut self, label: &'static str) {}
-
-    fn save_state(&self) -> Self::Ticket {
-        self.len()
-    }
-
-    fn reset(&mut self, state: Self::Ticket) {
-        self.truncate(state)
+        self.reset(0);
     }
 }

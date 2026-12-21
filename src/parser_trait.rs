@@ -2,7 +2,7 @@ use std::{fmt::Display, io::Write, marker::PhantomData};
 
 use crate::{
     Context, Input, ParseError, ParserResult,
-    error::{ErrorCell, ErrorHandler, ErrorStack},
+    error::ErrorStack,
     output::{Ignore, Keep, OptionalOutput, OutputMode},
     repeating::{Delimited, Repeat},
 };
@@ -116,42 +116,6 @@ pub trait Parser<Ctx = ()> {
         Or { l: self, r: other }
     }
 
-    fn labeled(
-        self,
-        label: &'static str,
-    ) -> impl for<'a> Parser<Ctx, Output<'a> = Self::Output<'a>, Kind = Self::Kind>
-    where
-        Self: Sized,
-    {
-        struct Labeled<P> {
-            p: P,
-            label: &'static str,
-        }
-
-        impl<C, P> Parser<C> for Labeled<P>
-        where
-            P: Parser<C>,
-        {
-            type Output<'a> = P::Output<'a>;
-            type Kind = P::Kind;
-
-            fn parse<'a>(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output<'a>> {
-                let result = self.p.parse(input, errs, ctx);
-                if result.is_none() {
-                    errs.set_label(self.label);
-                }
-                result
-            }
-        }
-
-        Labeled { p: self, label }
-    }
-
     #[inline(always)]
     fn reset_errs_on_success(
         self,
@@ -176,7 +140,7 @@ pub trait Parser<Ctx = ()> {
                 errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
-                let state = errs.save_state();
+                let state = errs.current_state();
                 let result = self.p.parse(input, errs, ctx);
                 if result.is_some() {
                     errs.reset(state);
@@ -189,7 +153,7 @@ pub trait Parser<Ctx = ()> {
     }
 
     #[inline(always)]
-    fn map<F, V>(mut self, f: F) -> impl for<'a> Parser<Ctx, Output<'a> = V, Kind = Keep>
+    fn map<F, V>(self, f: F) -> impl for<'a> Parser<Ctx, Output<'a> = V, Kind = Keep>
     where
         Self: Sized,
         F: for<'a> Fn(Self::Output<'a>) -> V,

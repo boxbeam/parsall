@@ -72,10 +72,10 @@ parsers! {
 }
 
 fn main() {
-    let input = "\"hi\"";
+    let input = "[1.]";
     let mut errs = ErrorStack::new();
     let v = Value.parse(input.into(), &mut errs, &mut ());
-    for i in 0..errs.len() {
+    for i in 0..errs.current_state() {
         println!("{:?}", errs.get(i));
     }
     println!("{v:?}");
