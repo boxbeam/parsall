@@ -1,4 +1,9 @@
-use std::{fmt::Display, fmt::Write, ops::Range};
+use std::{
+    collections::HashSet,
+    fmt::{Display, Write},
+    hash::Hash,
+    ops::Range,
+};
 
 pub trait ErrorInspector {
     fn inspect(&mut self, errors: &mut Vec<(String, Range<usize>)>);
@@ -6,8 +11,27 @@ pub trait ErrorInspector {
 
 pub struct MergeExpected;
 
+fn dedup<T>(v: &mut Vec<T>)
+where
+    T: Hash + Eq,
+{
+    let mut seen = HashSet::new();
+    let mut to_remove = vec![];
+
+    for (i, elem) in v.iter().enumerate() {
+        if !seen.insert(elem) {
+            to_remove.push(i);
+        }
+    }
+
+    for i in to_remove.into_iter().rev() {
+        v.remove(i);
+    }
+}
+
 impl ErrorInspector for MergeExpected {
     fn inspect(&mut self, errors: &mut Vec<(String, Range<usize>)>) {
+        dedup(errors);
         let mut expected = vec![];
         let mut last_loc = 0..0;
         let prefix = "Expected ";
@@ -30,7 +54,11 @@ impl ErrorInspector for MergeExpected {
         if let Some(s) = expected.get_mut(or_ind)
             && *s == ", "
         {
-            *s = ", or ";
+            if or_ind == 1 {
+                *s = " or ";
+            } else {
+                *s = ", or ";
+            }
         }
         let line = format!("Expected one of {}", expected.join(""));
         errors.retain(|(e, _)| !e.starts_with(prefix));

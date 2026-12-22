@@ -144,42 +144,6 @@ pub trait Parser<Ctx = ()> {
     }
 
     #[inline(always)]
-    fn reset_errs_on_success(
-        self,
-    ) -> impl for<'a> Parser<Ctx, Output<'a> = Self::Output<'a>, Kind = Self::Kind>
-    where
-        Self: Sized,
-    {
-        struct ResetOnSuccess<P> {
-            p: P,
-        }
-
-        impl<P, C> Parser<C> for ResetOnSuccess<P>
-        where
-            P: Parser<C>,
-        {
-            type Output<'a> = P::Output<'a>;
-            type Kind = P::Kind;
-
-            fn parse<'a>(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output<'a>> {
-                let state = errs.current_state();
-                let result = self.p.parse(input, errs, ctx);
-                if result.is_some() {
-                    errs.reset(state);
-                }
-                result
-            }
-        }
-
-        ResetOnSuccess { p: self }
-    }
-
-    #[inline(always)]
     fn map<F, V>(self, f: F) -> impl for<'a> Parser<Ctx, Output<'a> = V, Kind = Keep>
     where
         Self: Sized,

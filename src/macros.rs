@@ -135,7 +135,7 @@ macro_rules! parser2_inner {
                             $( $( @ $var_name = )? $pat ),+ $(=> $eval)?
                         )
                     ),*
-                ).reset_errs_on_success();
+                );
                 let mut __parser = $crate::label_parser!(__parser, $($label)?);
                 $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
             }
@@ -164,7 +164,7 @@ macro_rules! parser2_inner {
                                 $( $( @ $var_name = )? $pat ),+ $(=> $eval)?
                             )
                         ),*
-                    ).reset_errs_on_success();
+                    );
                     let mut __parser = $crate::label_parser!(__parser, $($label)?);
                     $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
                 }
