@@ -5,6 +5,7 @@ use crate::{
     error::ErrorStack,
     output::{Ignore, Keep, OptionalOutput, OutputMode},
     parser_prims::Then,
+    pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions},
     repeating::{Delimited, Repeat},
 };
 
@@ -62,7 +63,26 @@ pub trait Parser<Ctx = ()> {
         for line in std::io::stdin().lines() {
             let line = line.unwrap();
             let result = self.try_match_full(&line);
-            println!("\n{result:?}");
+            match result {
+                Ok(v) => println!("{v:?}"),
+                Err(mut errs) => {
+                    MergeExpected.inspect(&mut errs);
+                    let options = PrettyOptions::default();
+                    for (err, loc) in errs {
+                        let mut pretty = PrettyBuffer::default();
+                        pretty.push(&line);
+                        pretty.highlight(1, loc, options.error_format);
+                        pretty.push(&err);
+                        pretty.format_span(
+                            pretty.lines.len() - 1,
+                            0..err.len(),
+                            options.error_format,
+                        );
+                        println!("\n{}", pretty.build());
+                    }
+                }
+            }
+
             print!("\n> ");
             std::io::stdout().flush().unwrap();
         }

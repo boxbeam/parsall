@@ -32,7 +32,7 @@ impl Display for ParseError {
                 lit = lit.replace('\n', "<newline>").replace('\t', "<tab>"),
             ),
             ParseError::ExpectedToken(token) => write!(f, "Expected {}", token.replace('_', " ")),
-            ParseError::UnexpectedToken => write!(f, "Unexpected token"),
+            ParseError::UnexpectedToken => write!(f, "Unexpected token or end of input"),
             ParseError::ExpectedSymbol(items) => write!(f, "Expected one of {items:?}"),
             ParseError::ExpectedChar(c) => write!(f, "Expected '{c}'"),
             ParseError::ExpectedRange(range_inclusive) => {

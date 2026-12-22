@@ -228,4 +228,4 @@ where
     }
 }
 
-parser!(pub Sep {char_filter(|c: char| c.is_whitespace()).rep().opt().drop()});
+parser!(pub Sep { char_filter(|c: char| c.is_whitespace()).rep().opt().drop() });
