@@ -67,11 +67,14 @@ macro_rules! err_type {
 
 #[macro_export]
 macro_rules! keep_type {
-    ($ty:ty) => {
-        $crate::output::Keep
+    (()) => {
+        $crate::output::Ignore
     };
     () => {
         $crate::output::Ignore
+    };
+    ($ty:ty) => {
+        $crate::output::Keep
     };
 }
 
