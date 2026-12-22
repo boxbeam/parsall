@@ -144,7 +144,7 @@ impl ErrorStack {
     }
 
     pub fn label(&mut self, start: usize, offset: usize, label: &'static str) {
-        if self.deepest == start && self.len > offset {
+        if self.deepest == start {
             self.reset(offset);
             self.error(ParseError::ExpectedToken(label), start..start);
         }

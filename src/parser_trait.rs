@@ -113,7 +113,9 @@ pub trait Parser<Ctx = ()> {
                 let start = input.cur;
                 let err_state = errs.current_state();
                 let result = self.p.parse(input, errs, ctx);
-                errs.label(start, err_state, self.label);
+                if result.is_none() {
+                    errs.label(start, err_state, self.label);
+                }
                 result
             }
         }
