@@ -71,13 +71,9 @@ pub trait Parser<Ctx = ()> {
                     for (err, loc) in errs {
                         let mut pretty = PrettyBuffer::default();
                         pretty.push(&line);
-                        pretty.highlight(1, loc, options.error_format);
+                        pretty.highlight(loc, options.error_format);
                         pretty.push(&err);
-                        pretty.format_span(
-                            pretty.lines.len() - 1,
-                            0..err.len(),
-                            options.error_format,
-                        );
+                        pretty.format_span(0..err.len(), options.error_format);
                         println!("\n{}", pretty.build());
                     }
                 }

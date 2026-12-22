@@ -179,36 +179,39 @@ impl PrettyBuffer {
         }
     }
 
-    pub fn insert_line(&mut self, i: usize, line: &str) {
+    fn last(&self) -> usize {
+        self.lines.len() - 1
+    }
+
+    pub fn push(&mut self, line: &str) {
         self.ensure_width(line.len());
         let mut buffer = vec![ColorChar::default(); self.width];
         for (src, dst) in line.chars().zip(buffer.iter_mut()) {
             dst.c = src;
         }
-        self.lines.insert(i, buffer);
+        self.lines.push(buffer);
     }
 
-    pub fn push(&mut self, line: &str) {
-        self.insert_line(self.lines.len(), line)
-    }
-
-    pub fn format_span(&mut self, i: usize, span: Range<usize>, format: Format) {
+    pub fn format_span(&mut self, span: Range<usize>, format: Format) {
+        let i = self.last();
         let line = &mut self.lines[i];
         for i in span {
             line[i].format.replace(format);
         }
     }
 
-    pub fn highlight(&mut self, i: usize, span: Range<usize>, format: Format) {
+    pub fn highlight(&mut self, span: Range<usize>, format: Format) {
         self.ensure_width(span.end + 1);
-        self.insert_line(i, "");
+        self.push("");
+        let i = self.last();
         self.lines[i][span.end] = ColorChar {
             format: Some(format),
             c: '^',
         };
     }
 
-    pub fn fill_span(&mut self, i: usize, span: Range<usize>, c: ColorChar) {
+    pub fn fill_span(&mut self, span: Range<usize>, c: ColorChar) {
+        let i = self.last();
         let line = &mut self.lines[i];
         for i in span {
             line[i] = c;
