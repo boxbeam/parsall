@@ -16,7 +16,7 @@ pub enum JSONValue {
 
 parsers! {
     Hex -> char { char_filter("hex digit", |c| c.is_digit(16)) }
-    HexCode -> char, ParseIntError {
+    HexCode "hex code" -> char, ParseIntError {
         @c=(Hex, Hex, Hex, Hex).slice() => {
             let num = u32::from_str_radix(c, 16)?;
             Ok(char::from_u32(num).unwrap_or(char::REPLACEMENT_CHARACTER))
@@ -37,24 +37,24 @@ parsers! {
         (['"', '\\'].not(), ..).rep_opt().slice()
     }
 
-    Str -> String { '"', StrChars.delim_by_opt(EscapeSeq).join(), '"' }
+    Str "string" -> String { '"', StrChars.delim_by_opt(EscapeSeq).join(), '"' }
 
     Null -> JSONValue { "null" => JSONValue::Null }
 
     Digits { ('0'..='9').rep() }
 
-    Float -> JSONValue, ParseFloatError {
+    Float "float" -> JSONValue, ParseFloatError {
         @s=("-".opt(), Digits, (".", Digits).opt()).slice() => Ok(JSONValue::Float(s.parse()?))
     }
 
-    Bool -> JSONValue {
+    Bool "boolean" -> JSONValue {
         "true" => JSONValue::Bool(true);
         "false" => JSONValue::Bool(false);
-    };
+    }
 
     Comma { ",".pad() }
 
-    List -> JSONValue {
+    List "list" -> JSONValue {
         @l=Value.delim_by_opt(Comma).collect().pad().wrapped("[", "]") => JSONValue::List(l)
     }
 
