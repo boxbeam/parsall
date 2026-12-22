@@ -67,11 +67,14 @@ macro_rules! err_type {
 
 #[macro_export]
 macro_rules! keep_type {
-    ($ty:ty) => {
-        $crate::output::Keep
+    (()) => {
+        $crate::output::Ignore
     };
     () => {
         $crate::output::Ignore
+    };
+    ($ty:ty) => {
+        $crate::output::Keep
     };
 }
 
@@ -82,17 +85,6 @@ macro_rules! map_or_try_map {
     };
     (| $parser:expr ; $names_pat:pat => $block:block) => {
         $parser.map(|$names_pat| $block)
-    };
-}
-
-#[macro_export]
-macro_rules! label_parser {
-    ($p:expr,) => {
-        $p
-    };
-    ($p:expr, $label:literal) => {
-        // TODO: reimplement labels
-        $p
     };
 }
 
@@ -112,7 +104,7 @@ macro_rules! parser_arm {
 
 #[macro_export]
 macro_rules! parser2_inner {
-    ($vis:vis $name:ident $($label:literal)? -> $ret:ty , $err_ret:ty {
+    ($vis:vis $name:ident -> $ret:ty , $err_ret:ty {
         $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
     }) => {
         #[allow(non_camel_case_types)]
@@ -136,12 +128,11 @@ macro_rules! parser2_inner {
                         )
                     ),*
                 );
-                let mut __parser = $crate::label_parser!(__parser, $($label)?);
                 $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
             }
         }
     };
-    ($vis:vis $name:ident $($label:literal)? -> $ret:ty {
+    ($vis:vis $name:ident -> $ret:ty {
             $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
         }) => {
             #[allow(non_camel_case_types)]
@@ -165,7 +156,6 @@ macro_rules! parser2_inner {
                             )
                         ),*
                     );
-                    let mut __parser = $crate::label_parser!(__parser, $($label)?);
                     $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
                 }
             }
@@ -174,17 +164,17 @@ macro_rules! parser2_inner {
 
 #[macro_export]
 macro_rules! parser {
-    ($vis:vis $name:ident $($label:literal)? -> $ret:ty $( , $err_ret:ty )? {
+    ($vis:vis $name:ident -> $ret:ty $( , $err_ret:ty )? {
         $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
     }) => {
-        $crate::parser2_inner!($vis $name $($label)? -> $ret $( , $err_ret )? {
+        $crate::parser2_inner!($vis $name -> $ret $( , $err_ret )? {
             $( $( $(@ $var_name =)? $pat ),+ $(=> $eval)? );*
         });
     };
-    ($vis:vis $name:ident $($label:literal)? {
+    ($vis:vis $name:ident {
         $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
     }) => {
-        $crate::parser2_inner!($vis $name $($label)? -> () {
+        $crate::parser2_inner!($vis $name -> () {
             $( $( $(@ $var_name =)? $pat ),+ $(=> $eval)? );*
         });
     };
@@ -192,11 +182,11 @@ macro_rules! parser {
 
 #[macro_export]
 macro_rules! parsers {
-    ($($vis:vis $name:ident $($label:literal)? $(-> $ret:ty $(, $err_ret:ty)? )? {
+    ($($vis:vis $name:ident $(-> $ret:ty $(, $err_ret:ty)? )? {
         $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
     } $(;)?)*) => {
         $(
-            $crate::parser!($vis $name $($label)? $(-> $ret $(, $err_ret)?)? {
+            $crate::parser!($vis $name $(-> $ret $(, $err_ret)?)? {
                 $( $( $(@ $var_name =)? $pat ),+ $(=> $eval)? );*
             });
         )*
