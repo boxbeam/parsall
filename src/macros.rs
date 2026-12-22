@@ -94,8 +94,7 @@ macro_rules! label_parser {
         $p
     };
     ($p:expr, $label:literal) => {
-        // TODO: reimplement labels
-        $p
+        $p.label($label)
     };
 }
 

@@ -85,6 +85,42 @@ pub trait Parser<Ctx = ()> {
         std::process::exit(0);
     }
 
+    fn label(
+        self,
+        label: &'static str,
+    ) -> impl for<'a> Parser<Ctx, Output<'a> = Self::Output<'a>, Kind = Self::Kind>
+    where
+        Self: Sized,
+    {
+        struct Labeled<P> {
+            p: P,
+            label: &'static str,
+        }
+
+        impl<P, C> Parser<C> for Labeled<P>
+        where
+            P: Parser<C>,
+        {
+            type Output<'a> = P::Output<'a>;
+            type Kind = P::Kind;
+
+            fn parse<'a>(
+                &mut self,
+                input: Input<'a>,
+                errs: &mut ErrorStack,
+                ctx: Context<C>,
+            ) -> ParserResult<Self::Output<'a>> {
+                let start = input.cur;
+                let err_state = errs.current_state();
+                let result = self.p.parse(input, errs, ctx);
+                errs.label(start, err_state, self.label);
+                result
+            }
+        }
+
+        Labeled { p: self, label }
+    }
+
     #[inline(always)]
     fn rep(self) -> Repeat<Self, true>
     where
