@@ -33,10 +33,10 @@ impl Display for ParseError {
             ),
             ParseError::ExpectedToken(token) => write!(f, "Expected {}", token.replace('_', " ")),
             ParseError::UnexpectedToken => write!(f, "Unexpected token or end of input"),
-            ParseError::ExpectedSymbol(items) => write!(f, "Expected one of {items:?}"),
+            ParseError::ExpectedSymbol(items) => write!(f, "Expected a character in {items:?}"),
             ParseError::ExpectedChar(c) => write!(f, "Expected '{c}'"),
             ParseError::ExpectedRange(range_inclusive) => {
-                write!(f, "Expected symbol in {range_inclusive:?}")
+                write!(f, "Expected a character in {range_inclusive:?}")
             }
         }
     }

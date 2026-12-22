@@ -161,10 +161,12 @@ fn lit<C>(lit: &'static str) -> impl for<'a> FixedLengthParser<C, Output<'a> = (
 }
 
 pub fn char_filter(
+    error_name: &'static str,
     filter: impl Fn(char) -> bool,
 ) -> impl for<'a> Parser<Output<'a> = char, Kind = Keep> {
     struct Filter<F> {
         f: F,
+        error_name: &'static str,
     }
     impl<F, C> Parser<C> for Filter<F>
     where
@@ -185,12 +187,18 @@ pub fn char_filter(
             {
                 Some((c.len_utf8(), c))
             } else {
-                errs.error(ParseError::UnexpectedToken, input.cur..input.cur);
+                errs.error(
+                    ParseError::ExpectedToken(self.error_name),
+                    input.cur..input.cur,
+                );
                 None
             }
         }
     }
-    Filter { f: filter }
+    Filter {
+        f: filter,
+        error_name,
+    }
 }
 
 pub struct Then<P1, P2> {
@@ -228,4 +236,4 @@ where
     }
 }
 
-parser!(pub Sep { char_filter(|c: char| c.is_whitespace()).rep().opt().drop() });
+parser!(pub Sep { char_filter("whitespace", |c: char| c.is_whitespace()).rep().opt().drop() });

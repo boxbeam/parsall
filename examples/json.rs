@@ -15,7 +15,7 @@ pub enum JSONValue {
 }
 
 parsers! {
-    Hex "hex digit" -> char { char_filter(|c| c.is_digit(16)) }
+    Hex -> char { char_filter("hex digit", |c| c.is_digit(16)) }
     HexCode "hex code" -> char, ParseIntError {
         @c=(Hex, Hex, Hex, Hex).slice() => {
             let num = u32::from_str_radix(c, 16)?;

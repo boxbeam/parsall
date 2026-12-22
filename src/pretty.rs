@@ -19,17 +19,18 @@ impl ErrorInspector for MergeExpected {
             }
         }
 
-        if expected.is_empty() {
+        expected.pop();
+        expected.reverse();
+
+        if expected.len() <= 1 {
             return;
         }
 
-        expected.pop();
-        expected.reverse();
         let or_ind = expected.len().saturating_sub(2);
         if let Some(s) = expected.get_mut(or_ind)
             && *s == ", "
         {
-            *s = " or ";
+            *s = ", or ";
         }
         let line = format!("Expected one of {}", expected.join(""));
         errors.retain(|(e, _)| !e.starts_with(prefix));
