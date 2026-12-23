@@ -23,7 +23,7 @@ impl OptionalOutput for Ignore {
 pub struct Ignore;
 pub struct Keep;
 
-pub trait OutputMode {
+pub trait OutputMode: 'static {
     type Output<Next: OutputMode, L, R>;
     type NextMode<Next: OutputMode>: OutputMode;
     fn chain<M: OutputMode, L, R>(l: L, r: R) -> Self::Output<M, L, R>;

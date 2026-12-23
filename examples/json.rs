@@ -67,5 +67,5 @@ parsers! {
 }
 
 fn main() {
-    Parser::repl(Value);
+    repl(Value);
 }

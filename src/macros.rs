@@ -129,7 +129,7 @@ macro_rules! parser2_inner {
                 input: $crate::Input<'source>,
                 errs: &mut $crate::error::ErrorStack,
                 ctx: &mut (),
-            ) -> $crate::prelude::ParserResult<Self::Output<'source>> {
+            ) -> $crate::prelude::ParserResult<Self::Output> {
                 let mut __parser = $crate::or!(
                     $(
                         $crate::parser_arm!(

@@ -1,4 +1,10 @@
-use crate::error::{ErrorLocation, ParseError};
+use std::io::Write;
+
+use crate::{
+    error::{ErrorLocation, ParseError},
+    parser_trait::Parser,
+    pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions},
+};
 
 pub mod error;
 pub mod macros;
@@ -12,7 +18,7 @@ pub mod tuple;
 pub mod prelude {
     pub use crate::{
         Context, MatchResult, ParserResult, error::*, macros::*, output::*, parser_prims::*,
-        parser_trait::*,
+        parser_trait::*, repl,
     };
 }
 
@@ -46,4 +52,37 @@ impl<'a> Input<'a> {
             ..*self
         }
     }
+}
+
+pub fn repl<O, C, P>(mut p: P) -> !
+where
+    P: Sized + for<'a> Parser<'a, C, Output = O>,
+    C: Default,
+    O: std::fmt::Debug,
+{
+    print!("> ");
+    std::io::stdout().flush().unwrap();
+    for line in std::io::stdin().lines() {
+        let line = line.unwrap();
+        let result = p.try_match_full(&line);
+        match result {
+            Ok(v) => println!("{v:?}"),
+            Err(mut errs) => {
+                MergeExpected.inspect(&mut errs);
+                let options = PrettyOptions::default();
+                for (err, loc) in errs {
+                    let mut pretty = PrettyBuffer::default();
+                    pretty.push(&line);
+                    pretty.highlight(loc, options.error_format);
+                    pretty.push(&err);
+                    pretty.format_span(0..err.len(), options.error_format);
+                    println!("\n{}", pretty.build());
+                }
+            }
+        }
+
+        print!("\n> ");
+        std::io::stdout().flush().unwrap();
+    }
+    std::process::exit(0);
 }

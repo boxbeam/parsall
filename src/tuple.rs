@@ -5,16 +5,17 @@ use crate::{
 
 struct MutRefParser<'a, P>(&'a mut P);
 
-impl<'a, P, C> Parser<'a, C> for MutRefParser<'a, P>
+impl<'p, 'borrow, P, C> Parser<'p, C> for MutRefParser<'borrow, P>
 where
-    P: Parser<'a, C>,
+    P: Parser<'p, C>,
+    'p: 'borrow,
 {
     type Output = P::Output;
     type Kind = P::Kind;
 
-    fn parse<'b>(
+    fn parse(
         &mut self,
-        input: crate::Input<'b>,
+        input: crate::Input<'p>,
         errs: &mut crate::error::ErrorStack,
         ctx: crate::Context<C>,
     ) -> crate::ParserResult<Self::Output> {

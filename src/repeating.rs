@@ -47,7 +47,7 @@ where
     fn fold<C, F>(self, init: C, combine: F) -> impl Parser<'a, Output = C, Kind = Keep>
     where
         F: FnMut(C, P::Output) -> C,
-        C: Clone,
+        C: Clone + 'a,
     {
         struct Fold<P, C, F, const REQUIRED: bool> {
             parser: P,
@@ -58,7 +58,7 @@ where
         impl<'a, P, C, F, const REQUIRED: bool> Parser<'a> for Fold<P, C, F, REQUIRED>
         where
             P: Parser<'a>,
-            C: Clone,
+            C: Clone + 'a,
             F: FnMut(C, P::Output) -> C,
         {
             type Output = C;
@@ -95,7 +95,7 @@ where
     pub fn fold_mut<C, F>(self, init: C, mut combine: F) -> impl Parser<'a, Output = C, Kind = Keep>
     where
         F: FnMut(&mut C, P::Output),
-        C: Clone,
+        C: Clone + 'a,
     {
         self.fold(init, move |mut l, r| {
             combine(&mut l, r);
@@ -105,19 +105,19 @@ where
 
     pub fn collect<C>(self) -> impl Parser<'a, Output = C, Kind = Keep>
     where
-        C: FromIterator<P::Output>,
+        C: FromIterator<P::Output> + 'a,
     {
-        struct ParserIter<'a, P> {
-            offset: &'a mut usize,
-            input: Input<'a>,
-            errs: &'a mut ErrorStack,
-            parser: &'a mut P,
-            phantom: PhantomData<&'a ()>,
+        struct ParserIter<'src, 'p, P> {
+            offset: &'p mut usize,
+            input: Input<'src>,
+            errs: &'p mut ErrorStack,
+            parser: &'p mut P,
+            phantom: PhantomData<&'src ()>,
         }
 
-        impl<'a, P> Iterator for ParserIter<'a, P>
+        impl<'src, 'p, P> Iterator for ParserIter<'src, 'p, P>
         where
-            P: Parser<'a>,
+            P: Parser<'src>,
         {
             type Item = P::Output;
 
@@ -137,7 +137,7 @@ where
         impl<'a, P, C, const REQUIRED: bool> Parser<'a> for Collect<P, C, REQUIRED>
         where
             P: Parser<'a>,
-            C: FromIterator<P::Output>,
+            C: FromIterator<P::Output> + 'a,
         {
             type Output = C;
             type Kind = Keep;
@@ -186,7 +186,7 @@ where
 }
 
 // Required because E0582 (lifetime in associated type in Fn trait output which is not used in input) is incorrectly
-// triggered on the type bound `for<'a> FnMut(P::Output, P::Output) -> P::Output`
+// triggered on the type bound `FnMut(P::Output, P::Output) -> P::Output`
 pub trait Reducer<T> {
     fn apply(&mut self, l: T, r: T) -> T;
 }
@@ -304,20 +304,20 @@ where
 {
     pub fn collect<C>(self) -> impl Parser<'a, Output = C, Kind = Keep>
     where
-        C: FromIterator<Elem::Output>,
+        C: FromIterator<Elem::Output> + 'a,
     {
-        struct DelimParserIter<'a, Elem, Delim> {
-            input: Input<'a>,
-            errs: &'a mut ErrorStack,
-            offset: &'a mut usize,
-            elem: &'a mut Elem,
-            delim: &'a mut Delim,
+        struct DelimParserIter<'src, 'p, Elem, Delim> {
+            input: Input<'src>,
+            errs: &'p mut ErrorStack,
+            offset: &'p mut usize,
+            elem: &'p mut Elem,
+            delim: &'p mut Delim,
         }
 
-        impl<'a, Elem, Delim> Iterator for DelimParserIter<'a, Elem, Delim>
+        impl<'src, 'p, Elem, Delim> Iterator for DelimParserIter<'src, 'p, Elem, Delim>
         where
-            Elem: Parser<'a>,
-            Delim: Parser<'a>,
+            Elem: Parser<'src>,
+            Delim: Parser<'src>,
         {
             type Item = Elem::Output;
 
@@ -341,7 +341,7 @@ where
         where
             Elem: Parser<'a>,
             Delim: Parser<'a>,
-            C: FromIterator<Elem::Output>,
+            C: FromIterator<Elem::Output> + 'a,
         {
             type Output = C;
             type Kind = Keep;
@@ -451,9 +451,9 @@ where
         }
     }
 
-    pub fn reduce<F>(self, f: F) -> impl for<'a> Parser<Output = Elem::Output, Kind = Keep>
+    pub fn reduce<F>(self, f: F) -> impl Parser<'a, Output = Elem::Output, Kind = Keep>
     where
-        F: for<'a> DelimitedReducer<Elem::Output, Delim::Output>,
+        F: DelimitedReducer<Elem::Output, Delim::Output>,
     {
         struct Reduce<Elem, Delim, F> {
             elem: Elem,
@@ -461,16 +461,16 @@ where
             func: F,
         }
 
-        impl<Elem, Delim, F> Parser for Reduce<Elem, Delim, F>
+        impl<'a, Elem, Delim, F> Parser<'a> for Reduce<Elem, Delim, F>
         where
-            Elem: Parser,
-            Delim: Parser,
-            F: for<'a> DelimitedReducer<Elem::Output, Delim::Output>,
+            Elem: Parser<'a>,
+            Delim: Parser<'a>,
+            F: DelimitedReducer<Elem::Output, Delim::Output>,
         {
             type Output = Elem::Output;
             type Kind = Keep;
 
-            fn parse<'a>(
+            fn parse(
                 &mut self,
                 input: Input<'a>,
                 errs: &mut ErrorStack,
@@ -499,8 +499,9 @@ where
 
     pub fn fold<T, I, F>(self, init: I, func: F)
     where
-        for<'a> I: Fn(Elem::Output) -> T,
-        for<'a> F: FnMut(T, Delim::Output, Elem::Output) -> T,
+        I: Fn(Elem::Output) -> T,
+        F: FnMut(T, Delim::Output, Elem::Output) -> T,
+        T: 'a,
     {
         struct Fold<T, I, F, Elem, Delim> {
             init: I,
@@ -510,17 +511,18 @@ where
             phantom: PhantomData<T>,
         }
 
-        impl<T, I, F, Elem, Delim> Parser for Fold<T, I, F, Elem, Delim>
+        impl<'a, T, I, F, Elem, Delim> Parser<'a> for Fold<T, I, F, Elem, Delim>
         where
-            Elem: Parser,
-            Delim: Parser,
-            for<'a> I: Fn(Elem::Output) -> T,
-            for<'a> F: FnMut(T, Delim::Output, Elem::Output) -> T,
+            Elem: Parser<'a>,
+            Delim: Parser<'a>,
+            I: Fn(Elem::Output) -> T,
+            F: FnMut(T, Delim::Output, Elem::Output) -> T,
+            T: 'a,
         {
             type Output = T;
             type Kind = Keep;
 
-            fn parse<'a>(
+            fn parse(
                 &mut self,
                 input: Input<'a>,
                 errs: &mut ErrorStack,

@@ -48,5 +48,5 @@ parsers! {
 }
 
 fn main() {
-    Parser::repl(Expr);
+    repl(Expr);
 }

@@ -50,7 +50,7 @@ impl<'a> Parser<'a, ()> for &'static [char] {
 }
 
 impl<'a, C> Parser<'a, C> for &'static str {
-    type Output<'b> = ();
+    type Output = ();
     type Kind = Ignore;
 
     fn parse(
@@ -119,7 +119,7 @@ impl<'a> Parser<'a, ()> for RangeInclusive<char> {
     }
 }
 
-fn lit<C>(lit: &'static str) -> impl FixedLengthParser<C, Output = (), Kind = Ignore> {
+fn lit<'a, C>(lit: &'static str) -> impl FixedLengthParser<'a, C, Output = (), Kind = Ignore> {
     struct LitParser {
         lit: &'static str,
     }
@@ -160,10 +160,10 @@ fn lit<C>(lit: &'static str) -> impl FixedLengthParser<C, Output = (), Kind = Ig
     LitParser { lit }
 }
 
-pub fn char_filter(
+pub fn char_filter<'a>(
     error_name: &'static str,
     filter: impl Fn(char) -> bool,
-) -> impl Parser<Output = char, Kind = Keep> {
+) -> impl Parser<'a, Output = char, Kind = Keep> {
     struct Filter<F> {
         f: F,
         error_name: &'static str,

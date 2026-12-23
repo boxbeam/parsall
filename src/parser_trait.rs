@@ -10,7 +10,7 @@ use crate::{
 };
 
 pub trait Parser<'a, Ctx = ()> {
-    type Output;
+    type Output: 'a;
     type Kind: OutputMode;
 
     fn parse(
@@ -47,39 +47,6 @@ pub trait Parser<'a, Ctx = ()> {
             Some((len, e)) if len == input.src.len() => Ok(e),
             _ => Err(errs.iter().collect()),
         }
-    }
-
-    fn repl<O>(mut self) -> !
-    where
-        Self: Sized + Parser<'a, Ctx, Output = O>,
-        Ctx: Default,
-        O: std::fmt::Debug,
-    {
-        print!("> ");
-        std::io::stdout().flush().unwrap();
-        for line in std::io::stdin().lines() {
-            let line = line.unwrap();
-            let result = self.try_match_full(&line);
-            match result {
-                Ok(v) => println!("{v:?}"),
-                Err(mut errs) => {
-                    MergeExpected.inspect(&mut errs);
-                    let options = PrettyOptions::default();
-                    for (err, loc) in errs {
-                        let mut pretty = PrettyBuffer::default();
-                        pretty.push(&line);
-                        pretty.highlight(loc, options.error_format);
-                        pretty.push(&err);
-                        pretty.format_span(0..err.len(), options.error_format);
-                        println!("\n{}", pretty.build());
-                    }
-                }
-            }
-
-            print!("\n> ");
-            std::io::stdout().flush().unwrap();
-        }
-        std::process::exit(0);
     }
 
     fn label(
@@ -176,6 +143,7 @@ pub trait Parser<'a, Ctx = ()> {
     where
         Self: Sized,
         F: Fn(Self::Output) -> V,
+        V: 'a,
     {
         struct Map<P, F> {
             p: P,
@@ -186,12 +154,13 @@ pub trait Parser<'a, Ctx = ()> {
         where
             P: Parser<'a, C>,
             F: Fn(P::Output) -> V,
+            V: 'a,
         {
             type Kind = Keep;
             type Output = V;
             fn parse(
                 &mut self,
-                input: Input,
+                input: Input<'a>,
                 errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<V> {
@@ -210,6 +179,7 @@ pub trait Parser<'a, Ctx = ()> {
         Self: Sized,
         F: Fn(Self::Output) -> Result<V, E>,
         E: Display + 'static,
+        V: 'a,
     {
         struct TryMap<P, F> {
             p: P,
@@ -221,12 +191,13 @@ pub trait Parser<'a, Ctx = ()> {
             P: Parser<'a, C>,
             F: Fn(P::Output) -> Result<V, E>,
             E: Display + 'static,
+            V: 'a,
         {
             type Kind = P::Kind;
             type Output = V;
             fn parse(
                 &mut self,
-                input: Input,
+                input: Input<'a>,
                 errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<V> {
@@ -289,7 +260,7 @@ pub trait Parser<'a, Ctx = ()> {
     fn opt_default<O>(self) -> impl Parser<'a, Ctx, Output = O, Kind = Self::Kind>
     where
         Self: Sized + Parser<'a, Ctx, Output = O>,
-        O: Default,
+        O: Default + 'a,
     {
         struct OptDefault<P, O> {
             p: P,
@@ -298,7 +269,7 @@ pub trait Parser<'a, Ctx = ()> {
         impl<'a, P, Ctx, O> Parser<'a, Ctx> for OptDefault<P, O>
         where
             P: Parser<'a, Ctx, Output = O>,
-            O: Default,
+            O: Default + 'a,
         {
             type Output = O;
             type Kind = P::Kind;
