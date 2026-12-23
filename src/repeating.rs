@@ -331,7 +331,7 @@ where
                 };
 
                 let iter = DelimParserIter {
-                    input: input,
+                    input,
                     errs,
                     offset: &mut offset,
                     elem: &mut self.elem,

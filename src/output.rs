@@ -16,7 +16,7 @@ impl OptionalOutput for Ignore {
     type Output<T> = ();
 
     fn convert<V>(_val: V) -> Self::Output<V> {
-        ()
+        
     }
 }
 
@@ -79,6 +79,6 @@ impl OutputMode for Ignore {
     type NextKindFromIgnore = Ignore;
 
     fn chain_from_ignore<L, R>(_l: L, _r: R) -> Self::OutputFromIgnore<L, R> {
-        ()
+        
     }
 }

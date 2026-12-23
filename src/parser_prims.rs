@@ -19,11 +19,7 @@ impl<'a> Parser<'a, ()> for RangeFull {
         _ctx: Context<()>,
     ) -> ParserResult<Self::Output> {
         let c = input.slice().chars().next();
-        if let Some(c) = c {
-            Some((c.len_utf8(), c))
-        } else {
-            None
-        }
+        c.map(|c| (c.len_utf8(), c))
     }
 }
 

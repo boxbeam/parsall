@@ -383,7 +383,7 @@ pub trait Parser<'a, Ctx = ()> {
     {
         Delimited {
             elem: self,
-            delim: delim,
+            delim,
         }
     }
 
@@ -394,7 +394,7 @@ pub trait Parser<'a, Ctx = ()> {
     {
         Delimited {
             elem: self,
-            delim: delim,
+            delim,
         }
     }
 
