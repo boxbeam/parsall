@@ -4,22 +4,82 @@ use std::{
 };
 
 use crate::{
-    Format, Input,
+    Format, Input, ParserResult,
     error::ErrorStack,
     output::{Ignore, Keep},
     parser_trait::{Parser, parser_fn},
-    prelude::ParserResult,
 };
 
-pub struct Repeat<P, C, const REQUIRED: bool> {
-    pub(crate) parser: P,
-    pub(crate) format: PhantomData<C>,
+trait RepeatBound {
+    type Required;
+
+    fn required(&self) -> bool;
+    fn min(&self) -> usize;
+    fn max(&self) -> usize;
 }
 
-impl<'a, P, C, const REQUIRED: bool> Parser<'a, C> for Repeat<P, C, REQUIRED>
+impl RepeatBound for usize {
+    type Required = ();
+    fn min(&self) -> usize {
+        *self
+    }
+
+    fn max(&self) -> usize {
+        *self
+    }
+
+    fn required(&self) -> bool {
+        *self > 0
+    }
+}
+
+pub struct RequireOne;
+
+impl RepeatBound for RequireOne {
+    type Required = RequireOne;
+
+    fn min(&self) -> usize {
+        1
+    }
+
+    fn max(&self) -> usize {
+        usize::MAX
+    }
+
+    fn required(&self) -> bool {
+        true
+    }
+}
+
+pub struct Optional;
+
+impl RepeatBound for Optional {
+    type Required = ();
+
+    fn min(&self) -> usize {
+        0
+    }
+
+    fn max(&self) -> usize {
+        usize::MAX
+    }
+
+    fn required(&self) -> bool {
+        false
+    }
+}
+
+pub struct Repeat<P, Format, Bound: RepeatBound> {
+    pub(crate) parser: P,
+    pub(crate) phantom: PhantomData<(Format, Bound)>,
+    pub(crate) bound: Bound,
+}
+
+impl<'a, P, C, Bound> Parser<'a, C> for Repeat<P, C, Bound>
 where
     P: Parser<'a, C>,
     C: Format,
+    Bound: RepeatBound,
 {
     type Output = ();
     type Kind = Ignore;
@@ -28,10 +88,10 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        ctx: &mut C::Context,
+        ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
         let mut offset = 0;
-        if REQUIRED {
+        if self.bound.required() {
             let (len, _) = self.parser.parse(input, errs, ctx)?;
             offset += len;
         }
@@ -42,10 +102,11 @@ where
     }
 }
 
-impl<'a, P, C, const REQUIRED: bool> Repeat<P, C, REQUIRED>
+impl<'a, P, C, Bound> Repeat<P, C, Bound>
 where
     P: Parser<'a, C>,
     C: Format,
+    Bound: RepeatBound,
 {
     fn fold<Coll, F>(
         mut self,
@@ -59,17 +120,26 @@ where
         parser_fn(move |input, errs, ctx| {
             let mut init = init.clone();
             let mut offset = 0;
+            let mut count = 0;
 
-            if REQUIRED {
+            if self.bound.required() {
                 let (len, val) = self.parser.parse(input, errs, ctx)?;
+                count += 1;
                 offset += len;
                 init = combine(init, val);
             }
-            while let Some((len, val)) = self.parser.parse(input.skip(offset), errs, ctx) {
+            while let Some((len, val)) = self.parser.parse(input.skip(offset), errs, ctx)
+                && count < self.bound.max()
+            {
+                count += 1;
                 offset += len;
                 init = combine(init, val);
             }
-            Some((offset, init))
+            if count < self.bound.min() {
+                None
+            } else {
+                Some((offset, init))
+            }
         })
     }
 
@@ -92,26 +162,33 @@ where
     where
         Coll: FromIterator<P::Output> + 'a,
     {
-        struct ParserIter<'src, 'p, P, C>
+        struct ParserIter<'src, 'p, P, C, Bound>
         where
             C: Format,
         {
             offset: &'p mut usize,
-            ctx: &'p mut C::Context,
+            ctx: &'p C::Context,
             input: Input<'src>,
             errs: &'p mut ErrorStack,
             parser: &'p mut P,
+            count: &'p mut usize,
+            bound: &'p Bound,
         }
 
-        impl<'src, 'p, P, C> Iterator for ParserIter<'src, 'p, P, C>
+        impl<'src, 'p, P, C, Bound> Iterator for ParserIter<'src, 'p, P, C, Bound>
         where
             P: Parser<'src, C>,
             C: Format,
+            Bound: RepeatBound,
         {
             type Item = P::Output;
 
             fn next(&mut self) -> Option<Self::Item> {
+                if *self.count >= self.bound.max() {
+                    return None;
+                }
                 let (len, elem) = self.parser.parse(self.input, self.errs, self.ctx)?;
+                *self.count += 1;
                 self.input = self.input.skip(len);
                 *self.offset += len;
                 Some(elem)
@@ -119,28 +196,44 @@ where
         }
 
         parser_fn(move |input, errs, ctx| {
-            if REQUIRED {
+            if self.bound.required() {
                 let (mut offset, first) = self.parser.parse(input, errs, ctx)?;
+                let mut count = 1;
                 let iter = ParserIter {
                     offset: &mut offset,
                     input,
                     errs,
                     parser: &mut self.parser,
                     ctx,
+                    count: &mut count,
+                    bound: &self.bound,
                 };
                 let collected = std::iter::once(first).chain(iter).collect();
-                Some((offset, collected))
+
+                if count < self.bound.min() {
+                    return None;
+                } else {
+                    Some((offset, collected))
+                }
             } else {
                 let mut offset = 0;
+                let mut count = 0;
                 let iter = ParserIter {
                     offset: &mut offset,
                     input,
                     errs,
                     parser: &mut self.parser,
                     ctx,
+                    count: &mut count,
+                    bound: &self.bound,
                 };
                 let collected = iter.collect();
-                Some((offset, collected))
+
+                if count < self.bound.min() {
+                    return None;
+                } else {
+                    Some((offset, collected))
+                }
             }
         })
     }
@@ -150,15 +243,17 @@ where
     }
 }
 
-impl<'a, P, C> Repeat<P, C, true>
+impl<'a, P, C, Bound> Repeat<P, C, Bound>
 where
     P: Parser<'a, C>,
     C: Format,
+    Bound: RepeatBound<Required = RequireOne>,
 {
-    pub fn opt(self) -> Repeat<P, C, false> {
+    pub fn opt(self) -> Repeat<P, C, Optional> {
         Repeat {
             parser: self.parser,
-            format: PhantomData,
+            phantom: PhantomData,
+            bound: Optional,
         }
     }
 
@@ -177,15 +272,17 @@ where
     }
 }
 
-pub struct Delimited<Elem, Delim, const REQUIRED: bool> {
-    pub elem: Elem,
-    pub delim: Delim,
+pub struct Delimited<Elem, Delim, C, const REQUIRED: bool> {
+    pub(crate) elem: Elem,
+    pub(crate) delim: Delim,
+    pub(crate) format: PhantomData<C>,
 }
 
-impl<'a, Elem, Delim, const REQUIRED: bool> Parser<'a> for Delimited<Elem, Delim, REQUIRED>
+impl<'a, Elem, Delim, C, const REQUIRED: bool> Parser<'a, C> for Delimited<Elem, Delim, C, REQUIRED>
 where
-    Elem: Parser<'a>,
-    Delim: Parser<'a>,
+    Elem: Parser<'a, C>,
+    Delim: Parser<'a, C>,
+    C: Format,
 {
     type Output = ();
     type Kind = Ignore;
@@ -194,7 +291,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        ctx: &mut (),
+        ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
         let mut offset = 0;
         match self.elem.parse(input, errs, ctx) {
@@ -212,35 +309,42 @@ where
     }
 }
 
-impl<'a, Elem, Delim, const REQUIRED: bool> Delimited<Elem, Delim, REQUIRED>
+impl<'a, Elem, Delim, C, const REQUIRED: bool> Delimited<Elem, Delim, C, REQUIRED>
 where
-    Elem: Parser<'a>,
-    Delim: Parser<'a>,
+    Elem: Parser<'a, C>,
+    Delim: Parser<'a, C>,
+    C: Format,
 {
-    pub fn collect<C>(mut self) -> impl Parser<'a, Output = C, Kind = Keep>
+    pub fn collect<Coll>(mut self) -> impl Parser<'a, C, Output = Coll, Kind = Keep>
     where
-        C: FromIterator<Elem::Output> + 'a,
+        Coll: FromIterator<Elem::Output> + 'a,
     {
-        struct DelimParserIter<'src, 'p, Elem, Delim> {
+        struct DelimParserIter<'src, 'p, Elem, Delim, C>
+        where
+            C: Format,
+        {
             input: Input<'src>,
             errs: &'p mut ErrorStack,
             offset: &'p mut usize,
             elem: &'p mut Elem,
             delim: &'p mut Delim,
+            ctx: &'p C::Context,
         }
 
-        impl<'src, 'p, Elem, Delim> Iterator for DelimParserIter<'src, 'p, Elem, Delim>
+        impl<'src, 'p, Elem, Delim, C> Iterator for DelimParserIter<'src, 'p, Elem, Delim, C>
         where
-            Elem: Parser<'src>,
-            Delim: Parser<'src>,
+            Elem: Parser<'src, C>,
+            Delim: Parser<'src, C>,
+            C: Format,
         {
             type Item = Elem::Output;
 
             fn next(&mut self) -> Option<Self::Item> {
                 let input = self.input.skip(*self.offset);
-                let (delim_len, _) = self.delim.parse(input, self.errs, &mut ())?;
+                let (delim_len, _) = self.delim.parse(input, self.errs, self.ctx)?;
                 let (elem_len, elem) =
-                    self.elem.parse(input.skip(delim_len), self.errs, &mut ())?;
+                    self.elem
+                        .parse(input.skip(delim_len), self.errs, self.ctx)?;
                 *self.offset += delim_len + elem_len;
                 Some(elem)
             }
@@ -250,7 +354,7 @@ where
             let (mut offset, elem) = match self.elem.parse(input, errs, ctx) {
                 Some(elem) => elem,
                 None if REQUIRED => return None,
-                None => return Some((0, C::from_iter(std::iter::empty()))),
+                None => return Some((0, Coll::from_iter(std::iter::empty()))),
             };
 
             let iter = DelimParserIter {
@@ -259,6 +363,7 @@ where
                 offset: &mut offset,
                 elem: &mut self.elem,
                 delim: &mut self.delim,
+                ctx,
             };
 
             let val = std::iter::once(elem).chain(iter).collect();
@@ -266,7 +371,7 @@ where
         })
     }
 
-    pub fn join(mut self) -> impl Parser<'a, Output = String, Kind = Keep>
+    pub fn join(mut self) -> impl Parser<'a, C, Output = String, Kind = Keep>
     where
         Elem::Output: Display,
         Delim::Output: Display,
@@ -298,15 +403,16 @@ where
     }
 }
 
-impl<'a, Elem, Delim> Delimited<Elem, Delim, true>
+impl<'a, Elem, Delim, C> Delimited<Elem, Delim, C, true>
 where
     Elem: Parser<'a>,
     Delim: Parser<'a>,
 {
-    pub fn opt(self) -> Delimited<Elem, Delim, false> {
+    pub fn opt(self) -> Delimited<Elem, Delim, C, false> {
         Delimited {
             elem: self.elem,
             delim: self.delim,
+            format: PhantomData,
         }
     }
 

@@ -5,12 +5,12 @@ use crate::{
     error::ErrorStack,
     output::{Ignore, Keep, OptionalOutput, OutputMode},
     parser_prims::Then,
-    repeating::{Delimited, Repeat},
+    repeating::{Delimited, Optional, Repeat, RequireOne},
 };
 
 pub fn parser_fn<'a, F, C, T, K>(f: F) -> impl Parser<'a, C, Output = T, Kind = K>
 where
-    F: FnMut(Input<'a>, &mut ErrorStack, &mut C::Context) -> ParserResult<T>,
+    F: FnMut(Input<'a>, &mut ErrorStack, &C::Context) -> ParserResult<T>,
     T: 'a,
     K: OutputMode,
     C: Format,
@@ -22,7 +22,7 @@ where
 
     impl<'a, F, C, T, K> Parser<'a, C> for FnParser<F, K>
     where
-        F: FnMut(Input<'a>, &mut ErrorStack, &mut C::Context) -> ParserResult<T>,
+        F: FnMut(Input<'a>, &mut ErrorStack, &C::Context) -> ParserResult<T>,
         T: 'a,
         K: OutputMode,
         C: Format,
@@ -34,7 +34,7 @@ where
             &mut self,
             input: Input<'a>,
             errs: &mut ErrorStack,
-            ctx: &mut C::Context,
+            ctx: &C::Context,
         ) -> ParserResult<Self::Output> {
             (self.f)(input, errs, ctx)
         }
@@ -57,7 +57,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        ctx: &mut C::Context,
+        ctx: &C::Context,
     ) -> ParserResult<Self::Output>;
 
     fn try_match(&mut self, input: &'a str) -> Result<Self::Output, Vec<(String, Range<usize>)>>
@@ -89,6 +89,7 @@ where
         }
     }
 
+    #[inline(always)]
     fn label(
         mut self,
         label: &'static str,
@@ -108,24 +109,52 @@ where
     }
 
     #[inline(always)]
-    fn rep(self) -> Repeat<Self, C, true>
+    fn with_context(
+        mut self,
+        f: impl Fn(&C::Context) -> C::Context,
+    ) -> impl Parser<'a, C, Output = Self::Output, Kind = Self::Kind>
+    where
+        Self: Sized,
+    {
+        parser_fn(move |input, errs, ctx| {
+            let ctx = f(ctx);
+            self.parse(input, errs, &ctx)
+        })
+    }
+
+    #[inline(always)]
+    fn rep(self) -> Repeat<Self, C, RequireOne>
     where
         Self: Sized,
     {
         Repeat {
             parser: self,
-            format: PhantomData,
+            phantom: PhantomData,
+            bound: RequireOne,
         }
     }
 
     #[inline(always)]
-    fn rep_opt(self) -> Repeat<Self, C, false>
+    fn rep_opt(self) -> Repeat<Self, C, Optional>
     where
         Self: Sized,
     {
         Repeat {
             parser: self,
-            format: PhantomData,
+            phantom: PhantomData,
+            bound: Optional,
+        }
+    }
+
+    #[inline(always)]
+    fn rep_n(self, n: usize) -> Repeat<Self, C, usize>
+    where
+        Self: Sized,
+    {
+        Repeat {
+            parser: self,
+            phantom: PhantomData,
+            bound: n,
         }
     }
 
@@ -236,19 +265,27 @@ where
     }
 
     #[inline(always)]
-    fn delim_by<Delim>(self, delim: Delim) -> Delimited<Self, Delim, true>
+    fn delim_by<Delim>(self, delim: Delim) -> Delimited<Self, Delim, C, true>
     where
         Self: Sized,
     {
-        Delimited { elem: self, delim }
+        Delimited {
+            elem: self,
+            delim,
+            format: PhantomData,
+        }
     }
 
     #[inline(always)]
-    fn delim_by_opt<Delim>(self, delim: Delim) -> Delimited<Self, Delim, false>
+    fn delim_by_opt<Delim>(self, delim: Delim) -> Delimited<Self, Delim, C, false>
     where
         Self: Sized,
     {
-        Delimited { elem: self, delim }
+        Delimited {
+            elem: self,
+            delim,
+            format: PhantomData,
+        }
     }
 
     #[inline(always)]
@@ -364,7 +401,7 @@ where
                 &mut self,
                 input: Input<'a>,
                 errs: &mut ErrorStack,
-                ctx: &mut C::Context,
+                ctx: &C::Context,
             ) -> ParserResult<Self::Output> {
                 let new_input = Input {
                     src: input.src,
@@ -398,7 +435,7 @@ where
                 &mut self,
                 input: Input<'a>,
                 errs: &mut ErrorStack,
-                ctx: &mut C::Context,
+                ctx: &C::Context,
             ) -> ParserResult<Self::Output> {
                 let new_input = Input {
                     src: input.src,

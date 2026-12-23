@@ -18,7 +18,7 @@ where
         &mut self,
         input: Input<'a>,
         _errs: &mut ErrorStack,
-        _ctx: &mut C::Context,
+        _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
         let c = input.slice().chars().next();
         c.map(|c| (c.len_utf8(), c))
@@ -36,7 +36,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        _ctx: &mut C::Context,
+        _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
         let c = input.slice().chars().next();
         if let Some(c) = c
@@ -61,7 +61,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        ctx: &mut C::Context,
+        ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
         lit::<C>(self).parse(input, errs, ctx)
     }
@@ -87,7 +87,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        _ctx: &mut C::Context,
+        _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
         if input.slice().starts_with(*self) {
             Some((self.len_utf8(), ()))
@@ -118,7 +118,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        _ctx: &mut C::Context,
+        _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
         let c = input.slice().chars().next();
         if let Some(c) = c
@@ -153,7 +153,7 @@ where
             &mut self,
             input: Input,
             errs: &mut ErrorStack,
-            _ctx: &mut C::Context,
+            _ctx: &C::Context,
         ) -> ParserResult<()> {
             let num_matching = input
                 .slice()
@@ -222,7 +222,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        ctx: &mut C::Context,
+        ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
         let (l_len, l_val) = self.l.parse(input, errs, ctx)?;
         let (r_len, r_val) = self.r.parse(input.skip(l_len), errs, ctx)?;
@@ -256,7 +256,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        ctx: &mut <C as Format>::Context,
+        ctx: &<C as Format>::Context,
     ) -> ParserResult<Self::Output> {
         char_filter::<C>("whitespace", |c: char| c.is_whitespace())
             .rep()

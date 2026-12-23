@@ -1,4 +1,4 @@
-use parsall::{parsers, prelude::*};
+use parsall::*;
 use std::{
     collections::HashMap,
     num::{ParseFloatError, ParseIntError},
@@ -17,7 +17,7 @@ pub enum JSONValue {
 parsers! {
     Hex -> char { char_filter("hex digit", |c| c.is_digit(16)) }
     HexCode "hex code" -> char, ParseIntError {
-        @c=(Hex, Hex, Hex, Hex).slice() => {
+        @c=Hex.rep_n(4).slice() => {
             let num = u32::from_str_radix(c, 16)?;
             Ok(char::from_u32(num).unwrap_or(char::REPLACEMENT_CHARACTER))
         }

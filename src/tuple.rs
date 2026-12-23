@@ -1,8 +1,4 @@
-use crate::{
-    Format,
-    output::OutputMode,
-    prelude::{FixedLengthParser, Parser},
-};
+use crate::{FixedLengthParser, Format, Parser, output::OutputMode};
 
 struct MutRefParser<'a, P>(&'a mut P);
 
@@ -19,7 +15,7 @@ where
         &mut self,
         input: crate::Input<'p>,
         errs: &mut crate::error::ErrorStack,
-        ctx: &mut C::Context,
+        ctx: &C::Context,
     ) -> crate::ParserResult<Self::Output> {
         self.0.parse(input, errs, ctx)
     }
@@ -56,7 +52,7 @@ macro_rules! impl_parser_tuple {
                 &mut self,
                 input: crate::Input<'a>,
                 errs: &mut $crate::error::ErrorStack,
-                ctx: &mut Ctx::Context,
+                ctx: &Ctx::Context,
             ) -> crate::ParserResult<Self::Output> {
                 let $name = self;
                 chain_parser!($($expr),+).parse(input, errs, ctx)

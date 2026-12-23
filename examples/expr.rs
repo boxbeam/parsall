@@ -1,6 +1,6 @@
 use std::num::ParseFloatError;
 
-use parsall::{parsers, prelude::*};
+use parsall::*;
 
 fn operate(l: f64, o: Operation, r: f64) -> f64 {
     match o {

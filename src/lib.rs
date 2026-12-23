@@ -1,11 +1,6 @@
 use std::io::Write;
 
-use crate::{
-    error::{ErrorLocation, ParseError},
-    parser_prims::Sep,
-    parser_trait::Parser,
-    pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions},
-};
+use crate::pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions};
 
 pub mod error;
 pub mod macros;
@@ -16,12 +11,7 @@ pub mod pretty;
 pub mod repeating;
 pub mod tuple;
 
-pub mod prelude {
-    pub use crate::{
-        MatchResult, ParserResult, error::*, macros::*, output::*, parser_prims::*,
-        parser_trait::*, repl,
-    };
-}
+pub use crate::{error::*, output::*, parser_prims::*, parser_trait::*};
 
 pub type ParserResult<T> = Option<(usize, T)>;
 pub type MatchResult<T, E> = Result<T, Option<ErrorLocation<E>>>;
@@ -56,7 +46,7 @@ impl<'a> Input<'a> {
 
 pub trait Format: Sized {
     type Input: ?Sized;
-    type Context: Clone;
+    type Context;
     type Whitespace: for<'a> Parser<'a, Self> + Default;
 }
 
