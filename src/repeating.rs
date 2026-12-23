@@ -7,17 +7,19 @@ use crate::{
     Input,
     error::ErrorStack,
     output::{Ignore, Keep},
-    parser_trait::{Parser, parser_fn},
+    parser_trait::{Format, Parser, parser_fn},
     prelude::ParserResult,
 };
 
-pub struct Repeat<P, const REQUIRED: bool> {
+pub struct Repeat<P, C, const REQUIRED: bool> {
     pub(crate) parser: P,
+    pub(crate) format: PhantomData<C>,
 }
 
-impl<'a, P, const REQUIRED: bool> Parser<'a> for Repeat<P, REQUIRED>
+impl<'a, P, C, const REQUIRED: bool> Parser<'a, C> for Repeat<P, C, REQUIRED>
 where
-    P: Parser<'a>,
+    P: Parser<'a, C>,
+    C: Format,
 {
     type Output = ();
     type Kind = Ignore;
@@ -26,7 +28,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        ctx: crate::prelude::Context<()>,
+        ctx: &mut C::Context,
     ) -> ParserResult<Self::Output> {
         let mut offset = 0;
         if REQUIRED {
@@ -40,14 +42,19 @@ where
     }
 }
 
-impl<'a, P, const REQUIRED: bool> Repeat<P, REQUIRED>
+impl<'a, P, C, const REQUIRED: bool> Repeat<P, C, REQUIRED>
 where
-    P: Parser<'a>,
+    P: Parser<'a, C>,
+    C: Format,
 {
-    fn fold<C, F>(mut self, init: C, mut combine: F) -> impl Parser<'a, Output = C, Kind = Keep>
+    fn fold<Coll, F>(
+        mut self,
+        init: Coll,
+        mut combine: F,
+    ) -> impl Parser<'a, C, Output = Coll, Kind = Keep>
     where
-        F: FnMut(C, P::Output) -> C,
-        C: Clone + 'a,
+        F: FnMut(Coll, P::Output) -> Coll,
+        Coll: Clone + 'a,
     {
         parser_fn(move |input, errs, ctx| {
             let mut init = init.clone();
@@ -66,10 +73,14 @@ where
         })
     }
 
-    pub fn fold_mut<C, F>(self, init: C, mut combine: F) -> impl Parser<'a, Output = C, Kind = Keep>
+    pub fn fold_mut<Coll, F>(
+        self,
+        init: Coll,
+        mut combine: F,
+    ) -> impl Parser<'a, C, Output = Coll, Kind = Keep>
     where
-        F: FnMut(&mut C, P::Output),
-        C: Clone + 'a,
+        F: FnMut(&mut Coll, P::Output),
+        Coll: Clone + 'a,
     {
         self.fold(init, move |mut l, r| {
             combine(&mut l, r);
@@ -77,26 +88,30 @@ where
         })
     }
 
-    pub fn collect<C>(mut self) -> impl Parser<'a, Output = C, Kind = Keep>
+    pub fn collect<Coll>(mut self) -> impl Parser<'a, C, Output = Coll, Kind = Keep>
     where
-        C: FromIterator<P::Output> + 'a,
+        Coll: FromIterator<P::Output> + 'a,
     {
-        struct ParserIter<'src, 'p, P> {
+        struct ParserIter<'src, 'p, P, C>
+        where
+            C: Format,
+        {
             offset: &'p mut usize,
+            ctx: &'p mut C::Context,
             input: Input<'src>,
             errs: &'p mut ErrorStack,
             parser: &'p mut P,
-            phantom: PhantomData<&'src ()>,
         }
 
-        impl<'src, 'p, P> Iterator for ParserIter<'src, 'p, P>
+        impl<'src, 'p, P, C> Iterator for ParserIter<'src, 'p, P, C>
         where
-            P: Parser<'src>,
+            P: Parser<'src, C>,
+            C: Format,
         {
             type Item = P::Output;
 
             fn next(&mut self) -> Option<Self::Item> {
-                let (len, elem) = self.parser.parse(self.input, self.errs, &mut ())?;
+                let (len, elem) = self.parser.parse(self.input, self.errs, self.ctx)?;
                 self.input = self.input.skip(len);
                 *self.offset += len;
                 Some(elem)
@@ -111,7 +126,7 @@ where
                     input,
                     errs,
                     parser: &mut self.parser,
-                    phantom: PhantomData,
+                    ctx,
                 };
                 let collected = std::iter::once(first).chain(iter).collect();
                 Some((offset, collected))
@@ -122,7 +137,7 @@ where
                     input,
                     errs,
                     parser: &mut self.parser,
-                    phantom: PhantomData,
+                    ctx,
                 };
                 let collected = iter.collect();
                 Some((offset, collected))
@@ -130,22 +145,24 @@ where
         })
     }
 
-    pub fn drop(self) -> impl Parser<'a, Output = (), Kind = Ignore> {
+    pub fn drop(self) -> impl Parser<'a, C, Output = (), Kind = Ignore> {
         self.fold((), |_, _| {}).drop()
     }
 }
 
-impl<'a, P> Repeat<P, true>
+impl<'a, P, C> Repeat<P, C, true>
 where
-    P: Parser<'a>,
+    P: Parser<'a, C>,
+    C: Format,
 {
-    pub fn opt(self) -> Repeat<P, false> {
+    pub fn opt(self) -> Repeat<P, C, false> {
         Repeat {
             parser: self.parser,
+            format: PhantomData,
         }
     }
 
-    pub fn reduce<F>(mut self, mut f: F) -> impl Parser<'a, Output = P::Output, Kind = Keep>
+    pub fn reduce<F>(mut self, mut f: F) -> impl Parser<'a, C, Output = P::Output, Kind = Keep>
     where
         F: FnMut(P::Output, P::Output) -> P::Output,
     {
@@ -177,7 +194,7 @@ where
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
-        ctx: crate::prelude::Context<()>,
+        ctx: &mut (),
     ) -> ParserResult<Self::Output> {
         let mut offset = 0;
         match self.elem.parse(input, errs, ctx) {

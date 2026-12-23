@@ -2,7 +2,7 @@ use std::io::Write;
 
 use crate::{
     error::{ErrorLocation, ParseError},
-    parser_trait::Parser,
+    parser_trait::{Format, Parser},
     pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions},
 };
 
@@ -17,13 +17,12 @@ pub mod tuple;
 
 pub mod prelude {
     pub use crate::{
-        Context, MatchResult, ParserResult, error::*, macros::*, output::*, parser_prims::*,
+        MatchResult, ParserResult, error::*, macros::*, output::*, parser_prims::*,
         parser_trait::*, repl,
     };
 }
 
 pub type ParserResult<T> = Option<(usize, T)>;
-pub type Context<'a, T> = &'a mut T;
 pub type MatchResult<T, E> = Result<T, Option<ErrorLocation<E>>>;
 
 #[derive(Clone, Copy)]
@@ -57,8 +56,10 @@ impl<'a> Input<'a> {
 pub fn repl<O, C, P>(mut p: P) -> !
 where
     P: Sized + for<'a> Parser<'a, C, Output = O>,
-    C: Default,
+    C: Format,
     O: std::fmt::Debug,
+    C: Format,
+    C::Context: Default,
 {
     print!("> ");
     std::io::stdout().flush().unwrap();

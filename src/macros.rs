@@ -118,9 +118,10 @@ macro_rules! parser2_inner {
         $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
     }) => {
         #[allow(non_camel_case_types)]
+        #[derive(Clone, Copy, Default)]
         $vis struct $name;
 
-        impl<'source> $crate::prelude::Parser<'source, ()> for $name {
+        impl<'source> $crate::prelude::Parser<'source> for $name {
             type Output = $crate::ret_type!($ret);
             type Kind = $crate::keep_type!($ret);
 
@@ -139,7 +140,7 @@ macro_rules! parser2_inner {
                     ),*
                 );
                 let mut __parser = $crate::label_parser!(__parser, $($label)?);
-                $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
+                $crate::prelude::Parser::<$crate::parser_trait::Text>::parse(&mut __parser, input, errs, ctx)
             }
         }
     };
@@ -147,9 +148,10 @@ macro_rules! parser2_inner {
             $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
         }) => {
             #[allow(non_camel_case_types)]
+            #[derive(Clone, Copy, Default)]
             $vis struct $name;
 
-            impl<'source> $crate::prelude::Parser<'source, ()> for $name {
+            impl<'source> $crate::prelude::Parser<'source> for $name {
                 type Output = $crate::ret_type!($ret);
                 type Kind = $crate::keep_type!($ret);
 
@@ -168,7 +170,7 @@ macro_rules! parser2_inner {
                         ),*
                     );
                     let mut __parser = $crate::label_parser!(__parser, $($label)?);
-                    $crate::prelude::Parser::parse(&mut __parser, input, errs, ctx)
+                    $crate::prelude::Parser::<$crate::parser_trait::Text>::parse(&mut __parser, input, errs, ctx)
                 }
             }
         }
