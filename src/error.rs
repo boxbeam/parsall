@@ -90,7 +90,7 @@ impl ErrorStack {
             Ordering::Equal => self.push(err, loc),
             Ordering::Greater => {
                 self.deepest = loc.end;
-                self.reset(0);
+                self.truncate(0);
                 self.push(err, loc);
             }
         }
@@ -119,12 +119,20 @@ impl ErrorStack {
         Some(unsafe { ((entry.vtable.display)(ptr), entry.loc.clone()) })
     }
 
-    pub fn current_state(&self) -> usize {
+    pub fn current_deepest(&self) -> usize {
+        self.deepest
+    }
+
+    pub fn set_deepest(&mut self, deepest: usize) {
+        self.deepest = deepest;
+    }
+
+    pub fn len(&self) -> usize {
         self.entries.len()
     }
 
-    pub fn reset(&mut self, i: usize) {
-        if i >= self.current_state() {
+    pub fn truncate(&mut self, i: usize) {
+        if i >= self.len() {
             return;
         }
         self.len = self.entries[i].offset as usize;
@@ -143,9 +151,9 @@ impl ErrorStack {
         })
     }
 
-    pub fn label(&mut self, start: usize, offset: usize, label: &'static str) {
-        if self.deepest == start {
-            self.reset(offset);
+    pub fn label(&mut self, start: usize, errs_start: usize, label: &'static str) {
+        if self.deepest <= start {
+            self.truncate(errs_start);
             self.error(ParseError::ExpectedToken(label), start..start);
         }
     }
@@ -153,6 +161,6 @@ impl ErrorStack {
 
 impl Drop for ErrorStack {
     fn drop(&mut self) {
-        self.reset(0);
+        self.truncate(0);
     }
 }

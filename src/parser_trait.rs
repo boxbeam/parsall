@@ -111,10 +111,10 @@ pub trait Parser<Ctx = ()> {
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
                 let start = input.cur;
-                let err_state = errs.current_state();
+                let errs_start = errs.len();
                 let result = self.p.parse(input, errs, ctx);
                 if result.is_none() {
-                    errs.label(start, err_state, self.label);
+                    errs.label(start, errs_start, self.label);
                 }
                 result
             }
@@ -578,13 +578,17 @@ pub trait Parser<Ctx = ()> {
                 errs: &mut ErrorStack,
                 ctx: Context<C>,
             ) -> ParserResult<Self::Output<'a>> {
-                let state = errs.current_state();
+                let deepest = errs.current_deepest();
+
+                // Filter out all errors
+                errs.set_deepest(usize::MAX);
                 let result = self.p.parse(input, errs, ctx);
+                errs.set_deepest(deepest);
+
                 if result.is_some() {
                     errs.error(ParseError::UnexpectedToken, input.cur..input.cur);
                     None
                 } else {
-                    errs.reset(state);
                     Some((0, ()))
                 }
             }

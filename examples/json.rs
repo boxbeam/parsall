@@ -34,7 +34,7 @@ parsers! {
     }
 
     StrChars -> &'source str {
-        (['"', '\\'].not(), ..).rep_opt().slice()
+        (['"', '\\'].not(), ..).label("string contents").rep_opt().slice()
     }
 
     Str "string" -> String { '"', StrChars.delim_by_opt(EscapeSeq).join(), '"' }
