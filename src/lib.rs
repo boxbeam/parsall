@@ -2,7 +2,8 @@ use std::io::Write;
 
 use crate::{
     error::{ErrorLocation, ParseError},
-    parser_trait::{Format, Parser},
+    parser_prims::Sep,
+    parser_trait::Parser,
     pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions},
 };
 
@@ -51,6 +52,20 @@ impl<'a> Input<'a> {
             ..*self
         }
     }
+}
+
+pub trait Format: Sized {
+    type Input: ?Sized;
+    type Context: Clone;
+    type Whitespace: for<'a> Parser<'a, Self> + Default;
+}
+
+pub struct Text;
+
+impl Format for Text {
+    type Input = str;
+    type Context = ();
+    type Whitespace = Sep;
 }
 
 pub fn repl<O, C, P>(mut p: P) -> !

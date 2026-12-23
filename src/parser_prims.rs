@@ -1,11 +1,10 @@
 use std::ops::{RangeFull, RangeInclusive};
 
 use crate::{
-    Input, ParseError, ParserResult,
+    Format, Input, ParseError, ParserResult,
     error::ErrorStack,
     output::{Ignore, Keep, OutputMode},
-    parser,
-    parser_trait::{FixedLengthParser, Format, Parser, parser_fn},
+    parser_trait::{FixedLengthParser, Parser, parser_fn},
 };
 
 impl<'a, C> Parser<'a, C> for RangeFull
@@ -186,10 +185,13 @@ where
     LitParser { lit }
 }
 
-pub fn char_filter<'a>(
+pub fn char_filter<'a, C>(
     error_name: &'static str,
     filter: impl Fn(char) -> bool,
-) -> impl Parser<'a, Output = char, Kind = Keep> {
+) -> impl Parser<'a, C, Output = char, Kind = Keep>
+where
+    C: Format<Input = str>,
+{
     parser_fn(move |input, errs, _ctx| {
         let next_char = input.slice().chars().next();
         if let Some(c) = next_char
@@ -240,4 +242,26 @@ where
     }
 }
 
-parser!(pub Sep { char_filter("whitespace", |c: char| c.is_whitespace()).rep().opt().drop() });
+#[derive(Clone, Copy, Default)]
+pub struct Sep;
+
+impl<'a, C> Parser<'a, C> for Sep
+where
+    C: Format<Input = str>,
+{
+    type Output = ();
+    type Kind = Ignore;
+
+    fn parse(
+        &mut self,
+        input: Input<'a>,
+        errs: &mut ErrorStack,
+        ctx: &mut <C as Format>::Context,
+    ) -> ParserResult<Self::Output> {
+        char_filter::<C>("whitespace", |c: char| c.is_whitespace())
+            .rep()
+            .opt()
+            .drop()
+            .parse(input, errs, ctx)
+    }
+}

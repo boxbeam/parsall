@@ -1,26 +1,12 @@
 use std::{fmt::Display, marker::PhantomData, ops::Range};
 
 use crate::{
-    Input, ParseError, ParserResult,
+    Format, Input, ParseError, ParserResult, Text,
     error::ErrorStack,
     output::{Ignore, Keep, OptionalOutput, OutputMode},
-    parser_prims::{Sep, Then},
+    parser_prims::Then,
     repeating::{Delimited, Repeat},
 };
-
-pub trait Format: Sized {
-    type Input: ?Sized;
-    type Context: Clone;
-    type Whitespace: for<'a> Parser<'a, Self> + Default;
-}
-
-pub struct Text;
-
-impl Format for Text {
-    type Input = str;
-    type Context = ();
-    type Whitespace = Sep;
-}
 
 pub fn parser_fn<'a, F, C, T, K>(f: F) -> impl Parser<'a, C, Output = T, Kind = K>
 where

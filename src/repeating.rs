@@ -4,10 +4,10 @@ use std::{
 };
 
 use crate::{
-    Input,
+    Format, Input,
     error::ErrorStack,
     output::{Ignore, Keep},
-    parser_trait::{Format, Parser, parser_fn},
+    parser_trait::{Parser, parser_fn},
     prelude::ParserResult,
 };
 

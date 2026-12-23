@@ -1,6 +1,6 @@
 use crate::{
+    Format,
     output::OutputMode,
-    parser_trait::Format,
     prelude::{FixedLengthParser, Parser},
 };
 
