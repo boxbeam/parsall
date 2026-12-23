@@ -5,7 +5,7 @@ use crate::{
     error::ErrorStack,
     output::{Ignore, Keep, OutputMode},
     parser,
-    parser_trait::{FixedLengthParser, Parser},
+    parser_trait::{FixedLengthParser, Parser, parser_fn},
 };
 
 impl<'a> Parser<'a, ()> for RangeFull {
@@ -160,41 +160,17 @@ pub fn char_filter<'a>(
     error_name: &'static str,
     filter: impl Fn(char) -> bool,
 ) -> impl Parser<'a, Output = char, Kind = Keep> {
-    struct Filter<F> {
-        f: F,
-        error_name: &'static str,
-    }
-    impl<'a, F, C> Parser<'a, C> for Filter<F>
-    where
-        F: Fn(char) -> bool,
-    {
-        type Output = char;
-        type Kind = Keep;
-
-        fn parse(
-            &mut self,
-            input: Input,
-            errs: &mut ErrorStack,
-            _ctx: Context<C>,
-        ) -> ParserResult<Self::Output> {
-            let next_char = input.slice().chars().next();
-            if let Some(c) = next_char
-                && (self.f)(c)
-            {
-                Some((c.len_utf8(), c))
-            } else {
-                errs.error(
-                    ParseError::ExpectedToken(self.error_name),
-                    input.cur..input.cur,
-                );
-                None
-            }
+    parser_fn(move |input, errs, _ctx| {
+        let next_char = input.slice().chars().next();
+        if let Some(c) = next_char
+            && filter(c)
+        {
+            Some((c.len_utf8(), c))
+        } else {
+            errs.error(ParseError::ExpectedToken(error_name), input.cur..input.cur);
+            None
         }
-    }
-    Filter {
-        f: filter,
-        error_name,
-    }
+    })
 }
 
 pub struct Then<P1, P2> {

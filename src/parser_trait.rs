@@ -8,6 +8,42 @@ use crate::{
     repeating::{Delimited, Repeat},
 };
 
+pub fn parser_fn<'a, F, C, T, K>(f: F) -> impl Parser<'a, C, Output = T, Kind = K>
+where
+    F: FnMut(Input<'a>, &mut ErrorStack, &mut C) -> ParserResult<T>,
+    T: 'a,
+    K: OutputMode,
+{
+    struct FnParser<F, K> {
+        f: F,
+        phantom: PhantomData<K>,
+    }
+
+    impl<'a, F, C, T, K> Parser<'a, C> for FnParser<F, K>
+    where
+        F: FnMut(Input<'a>, &mut ErrorStack, &mut C) -> ParserResult<T>,
+        T: 'a,
+        K: OutputMode,
+    {
+        type Output = T;
+        type Kind = K;
+
+        fn parse(
+            &mut self,
+            input: Input<'a>,
+            errs: &mut ErrorStack,
+            ctx: Context<C>,
+        ) -> ParserResult<Self::Output> {
+            (self.f)(input, errs, ctx)
+        }
+    }
+
+    FnParser {
+        f,
+        phantom: PhantomData,
+    }
+}
+
 pub trait Parser<'a, Ctx = ()> {
     type Output: 'a;
     type Kind: OutputMode;
@@ -49,41 +85,21 @@ pub trait Parser<'a, Ctx = ()> {
     }
 
     fn label(
-        self,
+        mut self,
         label: &'static str,
     ) -> impl Parser<'a, Ctx, Output = Self::Output, Kind = Self::Kind>
     where
         Self: Sized,
     {
-        struct Labeled<P> {
-            p: P,
-            label: &'static str,
-        }
-
-        impl<'a, P, C> Parser<'a, C> for Labeled<P>
-        where
-            P: Parser<'a, C>,
-        {
-            type Output = P::Output;
-            type Kind = P::Kind;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output> {
-                let start = input.cur;
-                let errs_start = errs.len();
-                let result = self.p.parse(input, errs, ctx);
-                if result.is_none() {
-                    errs.label(start, errs_start, self.label);
-                }
-                result
+        parser_fn(move |input, errs, ctx| {
+            let start = input.cur;
+            let errs_start = errs.len();
+            let result = self.parse(input, errs, ctx);
+            if result.is_none() {
+                errs.label(start, errs_start, label);
             }
-        }
-
-        Labeled { p: self, label }
+            result
+        })
     }
 
     #[inline(always)]
@@ -103,121 +119,55 @@ pub trait Parser<'a, Ctx = ()> {
     }
 
     #[inline(always)]
-    fn or<P>(self, other: P) -> impl Parser<'a, Ctx, Output = Self::Output, Kind = Self::Kind>
+    fn or<P>(
+        mut self,
+        mut other: P,
+    ) -> impl Parser<'a, Ctx, Output = Self::Output, Kind = Self::Kind>
     where
         Self: Sized,
         P: Parser<'a, Ctx, Output = Self::Output>,
     {
-        struct Or<P1, P2> {
-            l: P1,
-            r: P2,
-        }
-
-        impl<'a, P1, P2, C> Parser<'a, C> for Or<P1, P2>
-        where
-            P1: Parser<'a, C, Output = P2::Output>,
-            P2: Parser<'a, C>,
-        {
-            type Kind = P1::Kind;
-            type Output = P1::Output;
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<P1::Output> {
-                let parsed = self.l.parse(input, errs, ctx);
-                if parsed.is_some() {
-                    return parsed;
-                }
-                self.r.parse(input, errs, ctx)
-            }
-        }
-
-        Or { l: self, r: other }
+        parser_fn(move |input, errs, ctx| {
+            self.parse(input, errs, ctx)
+                .or_else(|| other.parse(input, errs, ctx))
+        })
     }
 
     #[inline(always)]
-    fn map<F, V>(self, f: F) -> impl Parser<'a, Ctx, Output = V, Kind = Keep>
+    fn map<F, V>(mut self, f: F) -> impl Parser<'a, Ctx, Output = V, Kind = Keep>
     where
         Self: Sized,
         F: Fn(Self::Output) -> V,
         V: 'a,
     {
-        struct Map<P, F> {
-            p: P,
-            f: F,
-        }
-
-        impl<'a, P, F, V, C> Parser<'a, C> for Map<P, F>
-        where
-            P: Parser<'a, C>,
-            F: Fn(P::Output) -> V,
-            V: 'a,
-        {
-            type Kind = Keep;
-            type Output = V;
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<V> {
-                self.p
-                    .parse(input, errs, ctx)
-                    .map(|(len, val)| (len, (self.f)(val)))
-            }
-        }
-
-        Map { p: self, f }
+        parser_fn(move |input, errs, ctx| {
+            self.parse(input, errs, ctx).map(|(len, val)| (len, f(val)))
+        })
     }
 
     #[inline(always)]
-    fn try_map<F, V, E>(self, f: F) -> impl Parser<'a, Ctx, Output = V, Kind = Self::Kind>
+    fn try_map<F, V, E>(mut self, f: F) -> impl Parser<'a, Ctx, Output = V, Kind = Self::Kind>
     where
         Self: Sized,
         F: Fn(Self::Output) -> Result<V, E>,
         E: Display + 'static,
         V: 'a,
     {
-        struct TryMap<P, F> {
-            p: P,
-            f: F,
-        }
-
-        impl<'a, P, F, V, E, C> Parser<'a, C> for TryMap<P, F>
-        where
-            P: Parser<'a, C>,
-            F: Fn(P::Output) -> Result<V, E>,
-            E: Display + 'static,
-            V: 'a,
-        {
-            type Kind = P::Kind;
-            type Output = V;
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<V> {
-                let (len, result) = self.p.parse(input, errs, ctx)?;
-                let result = (self.f)(result);
-                match result {
-                    Ok(v) => Some((len, v)),
-                    Err(e) => {
-                        errs.error(e, input.cur..input.cur + len);
-                        None
-                    }
+        parser_fn(move |input, errs, ctx| {
+            let (len, val) = self.parse(input, errs, ctx)?;
+            match f(val) {
+                Ok(v) => Some((len, v)),
+                Err(e) => {
+                    errs.error(e, input.cur..input.cur + len);
+                    None
                 }
             }
-        }
-
-        TryMap { p: self, f }
+        })
     }
 
     #[inline(always)]
     fn opt(
-        self,
+        mut self,
     ) -> impl Parser<
         'a,
         Ctx,
@@ -228,123 +178,41 @@ pub trait Parser<'a, Ctx = ()> {
         Self: Sized,
         Self::Kind: OptionalOutput,
     {
-        struct Optional<P> {
-            p: P,
-        }
-        impl<'a, P, Ctx> Parser<'a, Ctx> for Optional<P>
-        where
-            P: Parser<'a, Ctx>,
-            P::Kind: OptionalOutput,
-        {
-            type Output = <P::Kind as OptionalOutput>::Output<Option<P::Output>>;
-            type Kind = P::Kind;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<Ctx>,
-            ) -> ParserResult<Self::Output> {
-                match self.p.parse(input, errs, ctx) {
-                    Some((len, elem)) => Some((len, P::Kind::convert(Some(elem)))),
-                    None => Some((0, P::Kind::convert(None))),
-                }
-            }
-        }
-
-        Optional { p: self }
+        parser_fn(move |input, errs, ctx| match self.parse(input, errs, ctx) {
+            Some((len, elem)) => Some((len, Self::Kind::convert(Some(elem)))),
+            None => Some((0, Self::Kind::convert(None))),
+        })
     }
 
     #[inline(always)]
-    fn opt_default<O>(self) -> impl Parser<'a, Ctx, Output = O, Kind = Self::Kind>
+    fn opt_default<O>(mut self) -> impl Parser<'a, Ctx, Output = O, Kind = Self::Kind>
     where
         Self: Sized + Parser<'a, Ctx, Output = O>,
         O: Default + 'a,
     {
-        struct OptDefault<P, O> {
-            p: P,
-            phantom: PhantomData<O>,
-        }
-        impl<'a, P, Ctx, O> Parser<'a, Ctx> for OptDefault<P, O>
-        where
-            P: Parser<'a, Ctx, Output = O>,
-            O: Default + 'a,
-        {
-            type Output = O;
-            type Kind = P::Kind;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<Ctx>,
-            ) -> ParserResult<Self::Output> {
-                match self.p.parse(input, errs, ctx) {
-                    Some((len, elem)) => Some((len, elem)),
-                    None => Some((0, O::default())),
-                }
-            }
-        }
-
-        OptDefault {
-            p: self,
-            phantom: PhantomData,
-        }
+        parser_fn(move |input, errs, ctx| match self.parse(input, errs, ctx) {
+            Some((len, val)) => Some((len, val)),
+            None => Some((0, O::default())),
+        })
     }
 
     #[inline(always)]
-    fn drop(self) -> impl Parser<'a, Ctx, Output = (), Kind = Ignore>
+    fn drop(mut self) -> impl Parser<'a, Ctx, Output = (), Kind = Ignore>
     where
         Self: Sized,
     {
-        struct Drop<P> {
-            p: P,
-        }
-        impl<'a, P, C> Parser<'a, C> for Drop<P>
-        where
-            P: Parser<'a, C>,
-        {
-            type Output = ();
-            type Kind = Ignore;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output> {
-                let (len, _) = self.p.parse(input, errs, ctx)?;
-                Some((len, ()))
-            }
-        }
-        Drop { p: self }
+        parser_fn(move |input, errs, ctx| {
+            let (len, _) = self.parse(input, errs, ctx)?;
+            Some((len, ()))
+        })
     }
 
     #[inline(always)]
-    fn keep(self) -> impl Parser<'a, Ctx, Output = Self::Output, Kind = Keep>
+    fn keep(mut self) -> impl Parser<'a, Ctx, Output = Self::Output, Kind = Keep>
     where
         Self: Sized,
     {
-        struct Drop<P> {
-            p: P,
-        }
-        impl<'a, P, C> Parser<'a, C> for Drop<P>
-        where
-            P: Parser<'a, C>,
-        {
-            type Output = P::Output;
-            type Kind = Keep;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output> {
-                self.p.parse(input, errs, ctx)
-            }
-        }
-        Drop { p: self }
+        parser_fn(move |input, errs, ctx| self.parse(input, errs, ctx))
     }
 
     #[inline(always)]
@@ -352,28 +220,11 @@ pub trait Parser<'a, Ctx = ()> {
     where
         Self: Sized,
     {
-        struct Slice<P> {
-            p: P,
-        }
-        impl<'a, P, C> Parser<'a, C> for Slice<P>
-        where
-            P: Parser<'a, C>,
-        {
-            type Output = &'a str;
-            type Kind = Keep;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output> {
-                let (len, _) = self.p.parse(input, errs, ctx)?;
-                let slice = &input.src[input.cur..input.cur + len];
-                Some((len, slice))
-            }
-        }
-        Slice { p: self }
+        let mut dropped = self.drop();
+        parser_fn(move |input, errs, ctx| {
+            let (len, _) = dropped.parse(input, errs, ctx)?;
+            Some((len, &input.src[input.cur..input.cur + len]))
+        })
     }
 
     #[inline(always)]
@@ -381,10 +232,7 @@ pub trait Parser<'a, Ctx = ()> {
     where
         Self: Sized,
     {
-        Delimited {
-            elem: self,
-            delim,
-        }
+        Delimited { elem: self, delim }
     }
 
     #[inline(always)]
@@ -392,10 +240,7 @@ pub trait Parser<'a, Ctx = ()> {
     where
         Self: Sized,
     {
-        Delimited {
-            elem: self,
-            delim,
-        }
+        Delimited { elem: self, delim }
     }
 
     #[inline(always)]
@@ -417,188 +262,81 @@ pub trait Parser<'a, Ctx = ()> {
 
     #[inline(always)]
     fn with_context<C>(
-        self,
-        ctx: Ctx,
+        mut self,
+        mut ctx: Ctx,
     ) -> impl Parser<'a, (), Output = Self::Output, Kind = Self::Kind>
     where
         Self: Sized,
     {
-        struct WithContext<P, C> {
-            p: P,
-            c: C,
-        }
-
-        impl<'a, P, C> Parser<'a, ()> for WithContext<P, C>
-        where
-            P: Parser<'a, C>,
-        {
-            type Output = P::Output;
-            type Kind = P::Kind;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                _ctx: Context<()>,
-            ) -> ParserResult<Self::Output> {
-                self.p.parse(input, errs, &mut self.c)
-            }
-        }
-
-        WithContext { p: self, c: ctx }
+        parser_fn(move |input, errs, _ctx| self.parse(input, errs, &mut ctx))
     }
 
     #[inline(always)]
     fn wrapped(
-        self,
-        before: &'static str,
-        after: &'static str,
+        mut self,
+        mut before: &'static str,
+        mut after: &'static str,
     ) -> impl Parser<'a, Ctx, Output = Self::Output, Kind = Self::Kind>
     where
         Self: Sized,
     {
-        struct Wrapped<P> {
-            p: P,
-            before: &'static str,
-            after: &'static str,
-        }
-
-        impl<'a, P, C> Parser<'a, C> for Wrapped<P>
-        where
-            P: Parser<'a, C>,
-        {
-            type Output = P::Output;
-            type Kind = P::Kind;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output> {
-                Parser::parse(&mut self.before, input, errs, &mut ())?;
-                let (len, val) = self.p.parse(input.skip(self.before.len()), errs, ctx)?;
-                Parser::parse(
-                    &mut self.after,
-                    input.skip(self.before.len() + len),
-                    errs,
-                    &mut (),
-                )?;
-                Some((self.before.len() + self.after.len() + len, val))
-            }
-        }
-        Wrapped {
-            p: self,
-            before,
-            after,
-        }
+        parser_fn(move |input, errs, ctx| {
+            Parser::parse(&mut before, input, errs, &mut ())?;
+            let (len, val) = self.parse(input.skip(before.len()), errs, ctx)?;
+            Parser::parse(&mut after, input.skip(before.len() + len), errs, &mut ())?;
+            Some((before.len() + after.len() + len, val))
+        })
     }
 
     #[inline(always)]
-    fn lookahead(self) -> impl Parser<'a, Ctx, Output = (), Kind = Ignore>
+    fn lookahead(mut self) -> impl Parser<'a, Ctx, Output = (), Kind = Ignore>
     where
         Self: Sized,
     {
-        struct Lookahead<P> {
-            p: P,
-        }
-        impl<'a, P, C> Parser<'a, C> for Lookahead<P>
-        where
-            P: Parser<'a, C>,
-        {
-            type Output = ();
-            type Kind = Ignore;
+        parser_fn(move |input, errs, ctx| {
+            let _ = self.parse(input, errs, ctx)?;
+            Some((0, ()))
+        })
+    }
 
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output> {
-                let _ = self.p.parse(input, errs, ctx)?;
+    #[inline(always)]
+    fn not(mut self) -> impl Parser<'a, Ctx, Output = (), Kind = Ignore>
+    where
+        Self: Sized,
+    {
+        parser_fn(move |input, errs, ctx| {
+            let deepest = errs.current_deepest();
+
+            // Filter out all errors
+            errs.set_deepest(usize::MAX);
+            let result = self.parse(input, errs, ctx);
+            errs.set_deepest(deepest);
+
+            if result.is_some() {
+                errs.error(ParseError::UnexpectedToken, input.cur..input.cur);
+                None
+            } else {
                 Some((0, ()))
             }
-        }
-
-        Lookahead { p: self }
+        })
     }
 
     #[inline(always)]
-    fn not(self) -> impl Parser<'a, Ctx, Output = (), Kind = Ignore>
+    fn pad(mut self) -> impl Parser<'a, Ctx, Output = Self::Output, Kind = Self::Kind>
     where
         Self: Sized,
     {
-        struct Not<P> {
-            p: P,
-        }
-        impl<'a, P, C> Parser<'a, C> for Not<P>
-        where
-            P: Parser<'a, C>,
-        {
-            type Output = ();
-            type Kind = Ignore;
+        parser_fn(move |input, errs, ctx| {
+            let mut pad = crate::parser_prims::Sep;
 
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output> {
-                let deepest = errs.current_deepest();
-
-                // Filter out all errors
-                errs.set_deepest(usize::MAX);
-                let result = self.p.parse(input, errs, ctx);
-                errs.set_deepest(deepest);
-
-                if result.is_some() {
-                    errs.error(ParseError::UnexpectedToken, input.cur..input.cur);
-                    None
-                } else {
-                    Some((0, ()))
-                }
-            }
-        }
-
-        Not { p: self }
-    }
-
-    #[inline(always)]
-    fn pad(self) -> impl Parser<'a, Ctx, Output = Self::Output, Kind = Self::Kind>
-    where
-        Self: Sized,
-    {
-        struct Pad<P> {
-            elem: P,
-        }
-
-        impl<'a, P, C> Parser<'a, C> for Pad<P>
-        where
-            P: Parser<'a, C>,
-        {
-            type Output = P::Output;
-
-            type Kind = P::Kind;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: Context<C>,
-            ) -> ParserResult<Self::Output> {
-                let mut pad = crate::parser_prims::Sep;
-
-                let (len, _) = pad.parse(input, errs, &mut ())?;
-                let mut offset = len;
-                let (len, val) = self.elem.parse(input.skip(offset), errs, ctx)?;
-                offset += len;
-                let (len, _) = pad.parse(input.skip(offset), errs, &mut ())?;
-                offset += len;
-                Some((offset, val))
-            }
-        }
-
-        Pad { elem: self }
+            let (len, _) = pad.parse(input, errs, &mut ())?;
+            let mut offset = len;
+            let (len, val) = self.parse(input.skip(offset), errs, ctx)?;
+            offset += len;
+            let (len, _) = pad.parse(input.skip(offset), errs, &mut ())?;
+            offset += len;
+            Some((offset, val))
+        })
     }
 }
 
