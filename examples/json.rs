@@ -63,7 +63,16 @@ parsers! {
         @m=MapEntry.delim_by_opt(Comma).collect().pad().wrapped("{", "}") => JSONValue::Map(m)
     }
 
-    pub Value "value" -> JSONValue { Map; List; Bool; Float; Null; Str.map(JSONValue::String) }
+    pub Value "value" -> JSONValue {
+        plookahead! {
+            '[' => List;
+            '{' => Map;
+            't' | 'f' => Bool;
+            'n' => Null;
+            '-' | '.' | '0'..='9' => Float;
+            '"' => Str.map(JSONValue::String);
+        }
+    }
 }
 
 fn main() {

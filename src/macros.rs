@@ -217,26 +217,14 @@ macro_rules! pmatch {
 
 #[macro_export]
 macro_rules! plookahead {
-    ( <$ty:ty> $($pat:pat => $parser:expr),* $(,)? ) => {{
-        struct _Lookahead;
-        impl<'source> Parser<'source> for _Lookahead {
-            type Output = $ty;
-            type Kind = $crate::output::Keep;
-
-            fn parse(
-                &mut self,
-                input: $crate::Input<'source>,
-                errs: &mut impl $crate::error::ErrorHandler,
-                ctx: &mut (),
-            ) -> ParserResult<$ty> {
-                match input.slice().chars().next() {
-                    $(
-                        Some($pat) => $parser.parse(input, errs, ctx)
-                    ),*,
-                    _ => None,
-                }
+    ( $($pat:pat => $parser:expr);* $(;)? ) => {{
+        $crate::parser_trait::parser_fn::<_, _, _, $crate::output::Keep>(move |input, errs, ctx| {
+            match input.slice().chars().next() {
+                $(
+                    Some($pat) => $parser.parse(input, errs, ctx),
+                )*
+                _ => None,
             }
-        }
-        _Lookahead
+        })
     }};
 }
