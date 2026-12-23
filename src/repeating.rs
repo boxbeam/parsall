@@ -185,21 +185,6 @@ where
     }
 }
 
-// Required because E0582 (lifetime in associated type in Fn trait output which is not used in input) is incorrectly
-// triggered on the type bound `FnMut(P::Output, P::Output) -> P::Output`
-pub trait Reducer<T> {
-    fn apply(&mut self, l: T, r: T) -> T;
-}
-
-impl<T, F> Reducer<T> for F
-where
-    F: FnMut(T, T) -> T,
-{
-    fn apply(&mut self, l: T, r: T) -> T {
-        self(l, r)
-    }
-}
-
 impl<'a, P> Repeat<P, true>
 where
     P: Parser<'a>,
@@ -212,7 +197,7 @@ where
 
     pub fn reduce<F>(self, f: F) -> impl Parser<'a, Output = P::Output, Kind = Keep>
     where
-        F: Reducer<P::Output>,
+        F: FnMut(P::Output, P::Output) -> P::Output,
     {
         struct Reduce<P, F> {
             parser: P,
@@ -222,7 +207,7 @@ where
         impl<'a, P, F> Parser<'a> for Reduce<P, F>
         where
             P: Parser<'a>,
-            F: Reducer<P::Output>,
+            F: FnMut(P::Output, P::Output) -> P::Output,
         {
             type Output = P::Output;
             type Kind = Keep;
@@ -236,7 +221,7 @@ where
                 let (mut offset, mut l) = self.parser.parse(input, errs, ctx)?;
                 while let Some((len, r)) = self.parser.parse(input.skip(offset), errs, ctx) {
                     offset += len;
-                    l = self.func.apply(l, r);
+                    l = (self.func)(l, r);
                 }
                 Some((offset, l))
             }
@@ -281,19 +266,6 @@ where
             offset += delim_len + elem_len;
         }
         Some((offset, ()))
-    }
-}
-
-pub trait DelimitedReducer<Elem, Delim> {
-    fn apply(&mut self, l: Elem, mid: Delim, r: Elem) -> Elem;
-}
-
-impl<Elem, Delim, F> DelimitedReducer<Elem, Delim> for F
-where
-    F: FnMut(Elem, Delim, Elem) -> Elem,
-{
-    fn apply(&mut self, l: Elem, mid: Delim, r: Elem) -> Elem {
-        self(l, mid, r)
     }
 }
 
@@ -453,7 +425,7 @@ where
 
     pub fn reduce<F>(self, f: F) -> impl Parser<'a, Output = Elem::Output, Kind = Keep>
     where
-        F: DelimitedReducer<Elem::Output, Delim::Output>,
+        F: FnMut(Elem::Output, Delim::Output, Elem::Output) -> Elem::Output,
     {
         struct Reduce<Elem, Delim, F> {
             elem: Elem,
@@ -465,7 +437,7 @@ where
         where
             Elem: Parser<'a>,
             Delim: Parser<'a>,
-            F: DelimitedReducer<Elem::Output, Delim::Output>,
+            F: FnMut(Elem::Output, Delim::Output, Elem::Output) -> Elem::Output,
         {
             type Output = Elem::Output;
             type Kind = Keep;
@@ -485,7 +457,7 @@ where
                         break;
                     };
                     offset += delim_len + elem_len;
-                    val = self.func.apply(val, delim, elem);
+                    val = (self.func)(val, delim, elem);
                 }
                 Some((offset, val))
             }
