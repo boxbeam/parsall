@@ -8,16 +8,16 @@ use crate::{
     parser_trait::{FixedLengthParser, Parser},
 };
 
-impl Parser<()> for RangeFull {
-    type Output<'a> = char;
+impl<'a> Parser<'a, ()> for RangeFull {
+    type Output = char;
     type Kind = Keep;
 
-    fn parse<'a>(
+    fn parse(
         &mut self,
         input: Input<'a>,
         _errs: &mut ErrorStack,
         _ctx: Context<()>,
-    ) -> ParserResult<Self::Output<'a>> {
+    ) -> ParserResult<Self::Output> {
         let c = input.slice().chars().next();
         if let Some(c) = c {
             Some((c.len_utf8(), c))
@@ -27,16 +27,16 @@ impl Parser<()> for RangeFull {
     }
 }
 
-impl Parser<()> for &'static [char] {
-    type Output<'a> = char;
+impl<'a> Parser<'a, ()> for &'static [char] {
+    type Output = char;
     type Kind = Keep;
 
-    fn parse<'a>(
+    fn parse(
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
         _ctx: Context<()>,
-    ) -> ParserResult<Self::Output<'a>> {
+    ) -> ParserResult<Self::Output> {
         let c = input.slice().chars().next();
         if let Some(c) = c
             && self.contains(&c)
@@ -49,36 +49,36 @@ impl Parser<()> for &'static [char] {
     }
 }
 
-impl<C> Parser<C> for &'static str {
+impl<'a, C> Parser<'a, C> for &'static str {
     type Output<'b> = ();
     type Kind = Ignore;
 
-    fn parse<'a>(
+    fn parse(
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
         ctx: Context<C>,
-    ) -> ParserResult<Self::Output<'a>> {
+    ) -> ParserResult<Self::Output> {
         lit(self).parse(input, errs, ctx)
     }
 }
 
-impl<C> FixedLengthParser<C> for &'static str {
+impl<'a, C> FixedLengthParser<'a, C> for &'static str {
     fn parsed_len(&self) -> usize {
         str::len(self)
     }
 }
 
-impl<C> Parser<C> for char {
-    type Output<'a> = ();
+impl<'a, C> Parser<'a, C> for char {
+    type Output = ();
     type Kind = Ignore;
 
-    fn parse<'a>(
+    fn parse(
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
         _ctx: Context<C>,
-    ) -> ParserResult<Self::Output<'a>> {
+    ) -> ParserResult<Self::Output> {
         if input.slice().starts_with(*self) {
             Some((self.len_utf8(), ()))
         } else {
@@ -88,22 +88,22 @@ impl<C> Parser<C> for char {
     }
 }
 
-impl<C> FixedLengthParser<C> for char {
+impl<'a, C> FixedLengthParser<'a, C> for char {
     fn parsed_len(&self) -> usize {
         self.len_utf8()
     }
 }
 
-impl Parser<()> for RangeInclusive<char> {
-    type Output<'a> = char;
+impl<'a> Parser<'a, ()> for RangeInclusive<char> {
+    type Output = char;
     type Kind = Keep;
 
-    fn parse<'a>(
+    fn parse(
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
         _ctx: Context<()>,
-    ) -> ParserResult<Self::Output<'a>> {
+    ) -> ParserResult<Self::Output> {
         let c = input.slice().chars().next();
         if let Some(c) = c
             && self.contains(&c)
@@ -119,14 +119,14 @@ impl Parser<()> for RangeInclusive<char> {
     }
 }
 
-fn lit<C>(lit: &'static str) -> impl for<'a> FixedLengthParser<C, Output<'a> = (), Kind = Ignore> {
+fn lit<C>(lit: &'static str) -> impl FixedLengthParser<C, Output = (), Kind = Ignore> {
     struct LitParser {
         lit: &'static str,
     }
 
-    impl<C> Parser<C> for LitParser {
+    impl<'a, C> Parser<'a, C> for LitParser {
         type Kind = Ignore;
-        type Output<'a> = ();
+        type Output = ();
         fn parse(
             &mut self,
             input: Input,
@@ -151,7 +151,7 @@ fn lit<C>(lit: &'static str) -> impl for<'a> FixedLengthParser<C, Output<'a> = (
         }
     }
 
-    impl<C> FixedLengthParser<C> for LitParser {
+    impl<'a, C> FixedLengthParser<'a, C> for LitParser {
         fn parsed_len(&self) -> usize {
             self.lit.len()
         }
@@ -163,16 +163,16 @@ fn lit<C>(lit: &'static str) -> impl for<'a> FixedLengthParser<C, Output<'a> = (
 pub fn char_filter(
     error_name: &'static str,
     filter: impl Fn(char) -> bool,
-) -> impl for<'a> Parser<Output<'a> = char, Kind = Keep> {
+) -> impl Parser<Output = char, Kind = Keep> {
     struct Filter<F> {
         f: F,
         error_name: &'static str,
     }
-    impl<F, C> Parser<C> for Filter<F>
+    impl<'a, F, C> Parser<'a, C> for Filter<F>
     where
         F: Fn(char) -> bool,
     {
-        type Output<'a> = char;
+        type Output = char;
         type Kind = Keep;
 
         fn parse(
@@ -180,7 +180,7 @@ pub fn char_filter(
             input: Input,
             errs: &mut ErrorStack,
             _ctx: Context<C>,
-        ) -> ParserResult<Self::Output<'_>> {
+        ) -> ParserResult<Self::Output> {
             let next_char = input.slice().chars().next();
             if let Some(c) = next_char
                 && (self.f)(c)
@@ -206,19 +206,19 @@ pub struct Then<P1, P2> {
     pub r: P2,
 }
 
-impl<P1, P2, C> Parser<C> for Then<P1, P2>
+impl<'a, P1, P2, C> Parser<'a, C> for Then<P1, P2>
 where
-    P1: Parser<C>,
-    P2: Parser<C>,
+    P1: Parser<'a, C>,
+    P2: Parser<'a, C>,
 {
     type Kind = <P1::Kind as OutputMode>::NextMode<P2::Kind>;
-    type Output<'a> = <P1::Kind as OutputMode>::Output<P2::Kind, P1::Output<'a>, P2::Output<'a>>;
-    fn parse<'a>(
+    type Output = <P1::Kind as OutputMode>::Output<P2::Kind, P1::Output, P2::Output>;
+    fn parse(
         &mut self,
         input: Input<'a>,
         errs: &mut ErrorStack,
         ctx: Context<C>,
-    ) -> ParserResult<Self::Output<'a>> {
+    ) -> ParserResult<Self::Output> {
         let (l_len, l_val) = self.l.parse(input, errs, ctx)?;
         let (r_len, r_val) = self.r.parse(input.skip(l_len), errs, ctx)?;
         let output = P1::Kind::chain(l_val, r_val);
@@ -226,10 +226,10 @@ where
     }
 }
 
-impl<P1, P2, C> FixedLengthParser<C> for Then<P1, P2>
+impl<'a, P1, P2, C> FixedLengthParser<'a, C> for Then<P1, P2>
 where
-    P1: FixedLengthParser<C>,
-    P2: FixedLengthParser<C>,
+    P1: FixedLengthParser<'a, C>,
+    P2: FixedLengthParser<'a, C>,
 {
     fn parsed_len(&self) -> usize {
         self.l.parsed_len() + self.r.parsed_len()

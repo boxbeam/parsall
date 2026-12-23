@@ -120,11 +120,11 @@ macro_rules! parser2_inner {
         #[allow(non_camel_case_types)]
         $vis struct $name;
 
-        impl $crate::prelude::Parser<()> for $name {
-            type Output<'source> = $crate::ret_type!($ret);
+        impl<'source> $crate::prelude::Parser<'source, ()> for $name {
+            type Output = $crate::ret_type!($ret);
             type Kind = $crate::keep_type!($ret);
 
-            fn parse<'source>(
+            fn parse(
                 &mut self,
                 input: $crate::Input<'source>,
                 errs: &mut $crate::error::ErrorStack,
@@ -149,16 +149,16 @@ macro_rules! parser2_inner {
             #[allow(non_camel_case_types)]
             $vis struct $name;
 
-            impl $crate::prelude::Parser<()> for $name {
-                type Output<'source> = $crate::ret_type!($ret);
+            impl<'source> $crate::prelude::Parser<'source, ()> for $name {
+                type Output = $crate::ret_type!($ret);
                 type Kind = $crate::keep_type!($ret);
 
-                fn parse<'source>(
+                fn parse(
                     &mut self,
                     input: $crate::Input<'source>,
                     errs: &mut $crate::error::ErrorStack,
                     ctx: &mut (),
-                ) -> $crate::prelude::ParserResult<Self::Output<'source>> {
+                ) -> $crate::prelude::ParserResult<Self::Output> {
                     let mut __parser = $crate::or!(
                         $(
                             $crate::parser_arm!(
@@ -219,13 +219,13 @@ macro_rules! pmatch {
 macro_rules! plookahead {
     ( <$ty:ty> $($pat:pat => $parser:expr),* $(,)? ) => {{
         struct _Lookahead;
-        impl Parser for _Lookahead {
-            type Output<'a> = $ty;
+        impl<'source> Parser<'source> for _Lookahead {
+            type Output = $ty;
             type Kind = $crate::output::Keep;
 
-            fn parse<'a>(
+            fn parse(
                 &mut self,
-                input: $crate::Input<'a>,
+                input: $crate::Input<'source>,
                 errs: &mut impl $crate::error::ErrorHandler,
                 ctx: &mut (),
             ) -> ParserResult<$ty> {

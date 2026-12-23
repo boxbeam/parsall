@@ -5,12 +5,11 @@ use crate::{
 
 struct MutRefParser<'a, P>(&'a mut P);
 
-impl<'a, P, C> Parser<C> for MutRefParser<'a, P>
+impl<'a, P, C> Parser<'a, C> for MutRefParser<'a, P>
 where
-    P: Parser<C>,
+    P: Parser<'a, C>,
 {
-    type Output<'b> = P::Output<'b>;
-
+    type Output = P::Output;
     type Kind = P::Kind;
 
     fn parse<'b>(
@@ -18,14 +17,14 @@ where
         input: crate::Input<'b>,
         errs: &mut crate::error::ErrorStack,
         ctx: crate::Context<C>,
-    ) -> crate::ParserResult<Self::Output<'b>> {
+    ) -> crate::ParserResult<Self::Output> {
         self.0.parse(input, errs, ctx)
     }
 }
 
 macro_rules! chain_type {
-    ($lt:lifetime, $ty:ty) => { <$ty>::Output<$lt> };
-    ($lt:lifetime, $l:ty, $($rest:ty),+) => { <<$l>::Kind as OutputMode>::Output<chain_kind!($($rest),+), <$l>::Output<$lt>, chain_type!($lt, $($rest),+)> };
+    ($ty:ty) => { <$ty>::Output };
+    ($l:ty, $($rest:ty),+) => { <<$l>::Kind as OutputMode>::Output<chain_kind!($($rest),+), <$l>::Output, chain_type!($($rest),+)> };
 }
 
 macro_rules! chain_kind {
@@ -42,19 +41,19 @@ macro_rules! chain_parser {
 
 macro_rules! impl_parser_tuple {
     ($($p:ident),+ ; $name:ident = $($expr:expr),+) => {
-        impl<Ctx, $($p),+> Parser<Ctx> for ($($p),+)
+        impl<'a, Ctx, $($p),+> Parser<'a, Ctx> for ($($p),+)
         where
-            $($p: Parser<Ctx>),+
+            $($p: Parser<'a, Ctx>),+
         {
-            type Output<'a> = chain_type!('a, $($p),+);
+            type Output = chain_type!($($p),+);
             type Kind = chain_kind!($($p),+);
 
-            fn parse<'a>(
+            fn parse(
                 &mut self,
                 input: crate::Input<'a>,
                 errs: &mut $crate::error::ErrorStack,
                 ctx: crate::Context<Ctx>,
-            ) -> crate::ParserResult<Self::Output<'a>> {
+            ) -> crate::ParserResult<Self::Output> {
                 let $name = self;
                 chain_parser!($($expr),+).parse(input, errs, ctx)
             }
@@ -76,7 +75,7 @@ impl_parser_tuple!(A, B, C, D, E, F, G, H, I, J, K, L; x = x.0, x.1, x.2, x.3, x
 
 macro_rules! impl_fixed_length_parser_tuple {
     ($($a:ident),+) => {
-        impl<$($a),+, Ctx> FixedLengthParser<Ctx> for ( $($a),+ ) where $( $a: FixedLengthParser<Ctx> ),+ {
+        impl<'a, $($a),+, Ctx> FixedLengthParser<'a, Ctx> for ( $($a),+ ) where $( $a: FixedLengthParser<'a, Ctx> ),+ {
 
             fn parsed_len(&self) -> usize {
                 #[allow(non_snake_case)]
