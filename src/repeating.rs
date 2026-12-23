@@ -10,16 +10,13 @@ use crate::{
     parser_trait::{Parser, parser_fn},
 };
 
-trait RepeatBound {
-    type Required;
-
+pub trait RepeatBound {
     fn required(&self) -> bool;
     fn min(&self) -> usize;
     fn max(&self) -> usize;
 }
 
 impl RepeatBound for usize {
-    type Required = ();
     fn min(&self) -> usize {
         *self
     }
@@ -36,8 +33,6 @@ impl RepeatBound for usize {
 pub struct RequireOne;
 
 impl RepeatBound for RequireOne {
-    type Required = RequireOne;
-
     fn min(&self) -> usize {
         1
     }
@@ -54,8 +49,6 @@ impl RepeatBound for RequireOne {
 pub struct Optional;
 
 impl RepeatBound for Optional {
-    type Required = ();
-
     fn min(&self) -> usize {
         0
     }
@@ -243,11 +236,10 @@ where
     }
 }
 
-impl<'a, P, C, Bound> Repeat<P, C, Bound>
+impl<'a, P, C> Repeat<P, C, RequireOne>
 where
     P: Parser<'a, C>,
     C: Format,
-    Bound: RepeatBound<Required = RequireOne>,
 {
     pub fn opt(self) -> Repeat<P, C, Optional> {
         Repeat {
