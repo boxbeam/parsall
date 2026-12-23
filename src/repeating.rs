@@ -7,7 +7,7 @@ use crate::{
     Input,
     error::ErrorStack,
     output::{Ignore, Keep},
-    parser_trait::Parser,
+    parser_trait::{Parser, parser_fn},
     prelude::ParserResult,
 };
 
@@ -44,52 +44,26 @@ impl<'a, P, const REQUIRED: bool> Repeat<P, REQUIRED>
 where
     P: Parser<'a>,
 {
-    fn fold<C, F>(self, init: C, combine: F) -> impl Parser<'a, Output = C, Kind = Keep>
+    fn fold<C, F>(mut self, init: C, mut combine: F) -> impl Parser<'a, Output = C, Kind = Keep>
     where
         F: FnMut(C, P::Output) -> C,
         C: Clone + 'a,
     {
-        struct Fold<P, C, F, const REQUIRED: bool> {
-            parser: P,
-            init: C,
-            func: F,
-        }
+        parser_fn(move |input, errs, ctx| {
+            let mut init = init.clone();
+            let mut offset = 0;
 
-        impl<'a, P, C, F, const REQUIRED: bool> Parser<'a> for Fold<P, C, F, REQUIRED>
-        where
-            P: Parser<'a>,
-            C: Clone + 'a,
-            F: FnMut(C, P::Output) -> C,
-        {
-            type Output = C;
-            type Kind = Keep;
-
-            fn parse(
-                &mut self,
-                input: crate::Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: crate::prelude::Context<()>,
-            ) -> ParserResult<Self::Output> {
-                let mut init = self.init.clone();
-                let mut offset = 0;
-                if REQUIRED {
-                    let (len, val) = self.parser.parse(input, errs, ctx)?;
-                    offset += len;
-                    init = (self.func)(init, val);
-                }
-                while let Some((len, val)) = self.parser.parse(input.skip(offset), errs, ctx) {
-                    offset += len;
-                    init = (self.func)(init, val);
-                }
-                Some((offset, init))
+            if REQUIRED {
+                let (len, val) = self.parser.parse(input, errs, ctx)?;
+                offset += len;
+                init = combine(init, val);
             }
-        }
-
-        Fold::<_, _, _, REQUIRED> {
-            parser: self.parser,
-            init,
-            func: combine,
-        }
+            while let Some((len, val)) = self.parser.parse(input.skip(offset), errs, ctx) {
+                offset += len;
+                init = combine(init, val);
+            }
+            Some((offset, init))
+        })
     }
 
     pub fn fold_mut<C, F>(self, init: C, mut combine: F) -> impl Parser<'a, Output = C, Kind = Keep>
@@ -103,7 +77,7 @@ where
         })
     }
 
-    pub fn collect<C>(self) -> impl Parser<'a, Output = C, Kind = Keep>
+    pub fn collect<C>(mut self) -> impl Parser<'a, Output = C, Kind = Keep>
     where
         C: FromIterator<P::Output> + 'a,
     {
@@ -129,55 +103,31 @@ where
             }
         }
 
-        struct Collect<P, C, const REQUIRED: bool> {
-            parser: P,
-            phantom: PhantomData<C>,
-        }
-
-        impl<'a, P, C, const REQUIRED: bool> Parser<'a> for Collect<P, C, REQUIRED>
-        where
-            P: Parser<'a>,
-            C: FromIterator<P::Output> + 'a,
-        {
-            type Output = C;
-            type Kind = Keep;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: crate::prelude::Context<()>,
-            ) -> ParserResult<Self::Output> {
-                if REQUIRED {
-                    let (mut offset, first) = self.parser.parse(input, errs, ctx)?;
-                    let iter = ParserIter {
-                        offset: &mut offset,
-                        input,
-                        errs,
-                        parser: &mut self.parser,
-                        phantom: PhantomData,
-                    };
-                    let collected = std::iter::once(first).chain(iter).collect();
-                    Some((offset, collected))
-                } else {
-                    let mut offset = 0;
-                    let iter = ParserIter {
-                        offset: &mut offset,
-                        input,
-                        errs,
-                        parser: &mut self.parser,
-                        phantom: PhantomData,
-                    };
-                    let collected = iter.collect();
-                    Some((offset, collected))
-                }
+        parser_fn(move |input, errs, ctx| {
+            if REQUIRED {
+                let (mut offset, first) = self.parser.parse(input, errs, ctx)?;
+                let iter = ParserIter {
+                    offset: &mut offset,
+                    input,
+                    errs,
+                    parser: &mut self.parser,
+                    phantom: PhantomData,
+                };
+                let collected = std::iter::once(first).chain(iter).collect();
+                Some((offset, collected))
+            } else {
+                let mut offset = 0;
+                let iter = ParserIter {
+                    offset: &mut offset,
+                    input,
+                    errs,
+                    parser: &mut self.parser,
+                    phantom: PhantomData,
+                };
+                let collected = iter.collect();
+                Some((offset, collected))
             }
-        }
-
-        Collect::<_, _, REQUIRED> {
-            parser: self.parser,
-            phantom: PhantomData,
-        }
+        })
     }
 
     pub fn drop(self) -> impl Parser<'a, Output = (), Kind = Ignore> {
@@ -195,42 +145,18 @@ where
         }
     }
 
-    pub fn reduce<F>(self, f: F) -> impl Parser<'a, Output = P::Output, Kind = Keep>
+    pub fn reduce<F>(mut self, mut f: F) -> impl Parser<'a, Output = P::Output, Kind = Keep>
     where
         F: FnMut(P::Output, P::Output) -> P::Output,
     {
-        struct Reduce<P, F> {
-            parser: P,
-            func: F,
-        }
-
-        impl<'a, P, F> Parser<'a> for Reduce<P, F>
-        where
-            P: Parser<'a>,
-            F: FnMut(P::Output, P::Output) -> P::Output,
-        {
-            type Output = P::Output;
-            type Kind = Keep;
-
-            fn parse(
-                &mut self,
-                input: crate::Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: crate::prelude::Context<()>,
-            ) -> ParserResult<Self::Output> {
-                let (mut offset, mut l) = self.parser.parse(input, errs, ctx)?;
-                while let Some((len, r)) = self.parser.parse(input.skip(offset), errs, ctx) {
-                    offset += len;
-                    l = (self.func)(l, r);
-                }
-                Some((offset, l))
+        parser_fn(move |input, errs, ctx| {
+            let (mut offset, mut l) = self.parser.parse(input, errs, ctx)?;
+            while let Some((len, r)) = self.parser.parse(input.skip(offset), errs, ctx) {
+                offset += len;
+                l = f(l, r);
             }
-        }
-
-        Reduce {
-            parser: self.parser,
-            func: f,
-        }
+            Some((offset, l))
+        })
     }
 }
 
@@ -274,7 +200,7 @@ where
     Elem: Parser<'a>,
     Delim: Parser<'a>,
 {
-    pub fn collect<C>(self) -> impl Parser<'a, Output = C, Kind = Keep>
+    pub fn collect<C>(mut self) -> impl Parser<'a, Output = C, Kind = Keep>
     where
         C: FromIterator<Elem::Output> + 'a,
     {
@@ -303,111 +229,55 @@ where
             }
         }
 
-        struct Collect<Elem, Delim, C, const REQUIRED: bool> {
-            elem: Elem,
-            delim: Delim,
-            phantom: PhantomData<C>,
-        }
+        parser_fn(move |input, errs, ctx| {
+            let (mut offset, elem) = match self.elem.parse(input, errs, ctx) {
+                Some(elem) => elem,
+                None if REQUIRED => return None,
+                None => return Some((0, C::from_iter(std::iter::empty()))),
+            };
 
-        impl<'a, Elem, Delim, C, const REQUIRED: bool> Parser<'a> for Collect<Elem, Delim, C, REQUIRED>
-        where
-            Elem: Parser<'a>,
-            Delim: Parser<'a>,
-            C: FromIterator<Elem::Output> + 'a,
-        {
-            type Output = C;
-            type Kind = Keep;
+            let iter = DelimParserIter {
+                input,
+                errs,
+                offset: &mut offset,
+                elem: &mut self.elem,
+                delim: &mut self.delim,
+            };
 
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: crate::prelude::Context<()>,
-            ) -> ParserResult<Self::Output> {
-                let (mut offset, elem) = match self.elem.parse(input, errs, ctx) {
-                    Some(elem) => elem,
-                    None if REQUIRED => return None,
-                    None => return Some((0, C::from_iter(std::iter::empty()))),
-                };
-
-                let iter = DelimParserIter {
-                    input,
-                    errs,
-                    offset: &mut offset,
-                    elem: &mut self.elem,
-                    delim: &mut self.delim,
-                };
-
-                let val = std::iter::once(elem).chain(iter).collect();
-                Some((offset, val))
-            }
-        }
-
-        Collect::<_, _, _, REQUIRED> {
-            elem: self.elem,
-            delim: self.delim,
-            phantom: PhantomData,
-        }
+            let val = std::iter::once(elem).chain(iter).collect();
+            Some((offset, val))
+        })
     }
 
-    pub fn join(self) -> impl Parser<'a, Output = String, Kind = Keep>
+    pub fn join(mut self) -> impl Parser<'a, Output = String, Kind = Keep>
     where
         Elem::Output: Display,
         Delim::Output: Display,
     {
-        struct Join<Elem, Delim, const REQUIRED: bool> {
-            elem: Elem,
-            delim: Delim,
-        }
-
-        impl<'a, Elem, Delim, const REQUIRED: bool> Parser<'a> for Join<Elem, Delim, REQUIRED>
-        where
-            Elem: Parser<'a>,
-            Delim: Parser<'a>,
-            Elem::Output: Display,
-            Delim::Output: Display,
-        {
-            type Output = String;
-            type Kind = Keep;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: crate::prelude::Context<()>,
-            ) -> ParserResult<Self::Output> {
-                {
-                    let mut buf = String::new();
-                    let mut offset = 0;
-                    match self.elem.parse(input, errs, ctx) {
-                        Some((len, elem)) => {
-                            offset += len;
-                            if let Err(e) = write!(buf, "{elem}") {
-                                errs.error(e, input.cur..input.cur);
-                            };
-                        }
-                        None if REQUIRED => return None,
-                        _ => return Some((0, buf)),
-                    }
-                    while let Some((delim_len, delim)) =
-                        self.delim.parse(input.skip(offset), errs, ctx)
-                    {
-                        let Some((elem_len, elem)) = self.elem.parse(input, errs, ctx) else {
-                            break;
-                        };
-                        offset += delim_len + elem_len;
-                        if let Err(e) = write!(buf, "{delim}{elem}") {
-                            errs.error(e, input.cur..input.cur);
-                        };
-                    }
-                    Some((offset, buf))
+        parser_fn(move |input, errs, ctx| {
+            let mut buf = String::new();
+            let mut offset = 0;
+            match self.elem.parse(input, errs, ctx) {
+                Some((len, elem)) => {
+                    offset += len;
+                    if let Err(e) = write!(buf, "{elem}") {
+                        errs.error(e, input.cur..input.cur);
+                    };
                 }
+                None if REQUIRED => return None,
+                _ => return Some((0, buf)),
             }
-        }
-        Join::<_, _, REQUIRED> {
-            elem: self.elem,
-            delim: self.delim,
-        }
+            while let Some((delim_len, delim)) = self.delim.parse(input.skip(offset), errs, ctx) {
+                let Some((elem_len, elem)) = self.elem.parse(input, errs, ctx) else {
+                    break;
+                };
+                offset += delim_len + elem_len;
+                if let Err(e) = write!(buf, "{delim}{elem}") {
+                    errs.error(e, input.cur..input.cur);
+                };
+            }
+            Some((offset, buf))
+        })
     }
 }
 
@@ -423,106 +293,45 @@ where
         }
     }
 
-    pub fn reduce<F>(self, f: F) -> impl Parser<'a, Output = Elem::Output, Kind = Keep>
+    pub fn reduce<F>(mut self, mut f: F) -> impl Parser<'a, Output = Elem::Output, Kind = Keep>
     where
         F: FnMut(Elem::Output, Delim::Output, Elem::Output) -> Elem::Output,
     {
-        struct Reduce<Elem, Delim, F> {
-            elem: Elem,
-            delim: Delim,
-            func: F,
-        }
-
-        impl<'a, Elem, Delim, F> Parser<'a> for Reduce<Elem, Delim, F>
-        where
-            Elem: Parser<'a>,
-            Delim: Parser<'a>,
-            F: FnMut(Elem::Output, Delim::Output, Elem::Output) -> Elem::Output,
-        {
-            type Output = Elem::Output;
-            type Kind = Keep;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: crate::prelude::Context<()>,
-            ) -> ParserResult<Self::Output> {
-                let (mut offset, mut val) = self.elem.parse(input, errs, ctx)?;
-                while let Some((delim_len, delim)) = self.delim.parse(input.skip(offset), errs, ctx)
-                {
-                    let Some((elem_len, elem)) =
-                        self.elem.parse(input.skip(offset + delim_len), errs, ctx)
-                    else {
-                        break;
-                    };
-                    offset += delim_len + elem_len;
-                    val = (self.func)(val, delim, elem);
-                }
-                Some((offset, val))
+        parser_fn(move |input, errs, ctx| {
+            let (mut offset, mut val) = self.elem.parse(input, errs, ctx)?;
+            while let Some((delim_len, delim)) = self.delim.parse(input.skip(offset), errs, ctx) {
+                let Some((elem_len, elem)) =
+                    self.elem.parse(input.skip(offset + delim_len), errs, ctx)
+                else {
+                    break;
+                };
+                offset += delim_len + elem_len;
+                val = f(val, delim, elem);
             }
-        }
-        Reduce {
-            elem: self.elem,
-            delim: self.delim,
-            func: f,
-        }
+            Some((offset, val))
+        })
     }
 
-    pub fn fold<T, I, F>(self, init: I, func: F) -> impl Parser<'a, Output = T, Kind = Keep>
+    pub fn fold<T, I, F>(mut self, init: I, mut func: F) -> impl Parser<'a, Output = T, Kind = Keep>
     where
         I: Fn(Elem::Output) -> T,
         F: FnMut(T, Delim::Output, Elem::Output) -> T,
         T: 'a,
     {
-        struct Fold<T, I, F, Elem, Delim> {
-            init: I,
-            func: F,
-            elem: Elem,
-            delim: Delim,
-            phantom: PhantomData<T>,
-        }
+        parser_fn(move |input, errs, ctx| {
+            let (mut offset, val) = self.elem.parse(input, errs, ctx)?;
+            let mut val = init(val);
 
-        impl<'a, T, I, F, Elem, Delim> Parser<'a> for Fold<T, I, F, Elem, Delim>
-        where
-            Elem: Parser<'a>,
-            Delim: Parser<'a>,
-            I: Fn(Elem::Output) -> T,
-            F: FnMut(T, Delim::Output, Elem::Output) -> T,
-            T: 'a,
-        {
-            type Output = T;
-            type Kind = Keep;
-
-            fn parse(
-                &mut self,
-                input: Input<'a>,
-                errs: &mut ErrorStack,
-                ctx: crate::prelude::Context<()>,
-            ) -> ParserResult<Self::Output> {
-                let (mut offset, val) = self.elem.parse(input, errs, ctx)?;
-                let mut val = (self.init)(val);
-
-                while let Some((delim_len, delim)) = self.delim.parse(input.skip(offset), errs, ctx)
-                {
-                    let Some((elem_len, elem)) =
-                        self.elem.parse(input.skip(offset + delim_len), errs, ctx)
-                    else {
-                        break;
-                    };
-                    offset += delim_len + elem_len;
-                    val = (self.func)(val, delim, elem);
-                }
-                Some((offset, val))
+            while let Some((delim_len, delim)) = self.delim.parse(input.skip(offset), errs, ctx) {
+                let Some((elem_len, elem)) =
+                    self.elem.parse(input.skip(offset + delim_len), errs, ctx)
+                else {
+                    break;
+                };
+                offset += delim_len + elem_len;
+                val = func(val, delim, elem);
             }
-        }
-
-        Fold {
-            init,
-            func,
-            elem: self.elem,
-            delim: self.delim,
-            phantom: PhantomData,
-        }
+            Some((offset, val))
+        })
     }
 }
