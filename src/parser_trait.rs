@@ -1,11 +1,10 @@
-use std::{fmt::Display, io::Write, marker::PhantomData, ops::Range};
+use std::{fmt::Display, marker::PhantomData, ops::Range};
 
 use crate::{
     Context, Input, ParseError, ParserResult,
     error::ErrorStack,
     output::{Ignore, Keep, OptionalOutput, OutputMode},
     parser_prims::Then,
-    pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions},
     repeating::{Delimited, Repeat},
 };
 

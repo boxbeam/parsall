@@ -469,7 +469,7 @@ where
         }
     }
 
-    pub fn fold<T, I, F>(self, init: I, func: F)
+    pub fn fold<T, I, F>(self, init: I, func: F) -> impl Parser<'a, Output = T, Kind = Keep>
     where
         I: Fn(Elem::Output) -> T,
         F: FnMut(T, Delim::Output, Elem::Output) -> T,
@@ -500,8 +500,29 @@ where
                 errs: &mut ErrorStack,
                 ctx: crate::prelude::Context<()>,
             ) -> ParserResult<Self::Output> {
-                todo!()
+                let (mut offset, val) = self.elem.parse(input, errs, ctx)?;
+                let mut val = (self.init)(val);
+
+                while let Some((delim_len, delim)) = self.delim.parse(input.skip(offset), errs, ctx)
+                {
+                    let Some((elem_len, elem)) =
+                        self.elem.parse(input.skip(offset + delim_len), errs, ctx)
+                    else {
+                        break;
+                    };
+                    offset += delim_len + elem_len;
+                    val = (self.func)(val, delim, elem);
+                }
+                Some((offset, val))
             }
+        }
+
+        Fold {
+            init,
+            func,
+            elem: self.elem,
+            delim: self.delim,
+            phantom: PhantomData,
         }
     }
 }
