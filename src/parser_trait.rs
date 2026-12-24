@@ -9,7 +9,7 @@ use crate::{
     Format, Input, ParseError, ParserResult, Slice,
     chain::{Ignore, Keep, OptionalOutput, OutputMode},
     error::ErrorStack,
-    format::Text,
+    format::{Text, Whitespace},
     parser_prims::Then,
     repeating::{Delimited, Optional, Repeat, RequireOne},
 };
@@ -408,6 +408,7 @@ where
     fn pad(mut self) -> impl Parser<'a, C, Output = Self::Output, Kind = Self::Kind>
     where
         Self: Sized,
+        C: Whitespace,
     {
         parser_fn(move |input, errs, ctx| {
             let mut pad = C::Whitespace::default();

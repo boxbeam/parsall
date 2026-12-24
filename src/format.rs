@@ -1,9 +1,16 @@
 use crate::{Parser, Sep};
 
+pub trait Whitespace: Format {
+    type Whitespace: for<'a> Parser<'a, Self> + Default;
+}
+
+impl Whitespace for Text {
+    type Whitespace = Sep;
+}
+
 pub trait Format: Sized {
     type Input: ?Sized;
     type Context;
-    type Whitespace: for<'a> Parser<'a, Self> + Default;
 }
 
 pub struct Text;
@@ -11,7 +18,6 @@ pub struct Text;
 impl Format for Text {
     type Input = str;
     type Context = ();
-    type Whitespace = Sep;
 }
 
 pub trait Slice {

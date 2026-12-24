@@ -5,8 +5,6 @@ struct Bytes;
 impl Format for Bytes {
     type Input = [u8];
     type Context = ();
-
-    type Whitespace = [u8; 0];
 }
 
 parsers! {
