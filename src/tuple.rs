@@ -1,4 +1,4 @@
-use crate::{FixedLengthParser, Format, Parser, output::OutputMode};
+use crate::{FixedLengthParser, Format, Parser, chain::OutputMode};
 
 struct MutRefParser<'a, P>(&'a mut P);
 

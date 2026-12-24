@@ -6,9 +6,10 @@ use std::{
 };
 
 use crate::{
-    Format, Input, ParseError, ParserResult, Slice, Text,
+    Format, Input, ParseError, ParserResult, Slice,
+    chain::{Ignore, Keep, OptionalOutput, OutputMode},
     error::ErrorStack,
-    output::{Ignore, Keep, OptionalOutput, OutputMode},
+    format::Text,
     parser_prims::Then,
     repeating::{Delimited, Optional, Repeat, RequireOne},
 };

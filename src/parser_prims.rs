@@ -1,17 +1,22 @@
-use std::ops::{RangeFull, RangeInclusive};
+use std::{
+    fmt::Debug,
+    ops::{RangeFull, RangeInclusive},
+};
 
 use crate::{
     Format, Input, ParseError, ParserResult,
+    chain::{Ignore, Keep, OutputMode},
     error::{ErrorStack, Expected},
-    output::{Ignore, Keep, OutputMode},
+    format::Slice,
     parser_trait::{FixedLengthParser, Parser, parser_fn},
 };
 
 impl<'a, C> Parser<'a, C> for RangeFull
 where
-    C: Format<Input = str>,
+    C: Format,
+    C::Input: Slice,
 {
-    type Output = char;
+    type Output = <C::Input as Slice>::Token;
     type Kind = Keep;
 
     fn parse(
@@ -20,8 +25,8 @@ where
         _errs: &mut ErrorStack,
         _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
-        let c = input.slice().chars().next();
-        c.map(|c| (c.len_utf8(), c))
+        let c = input.slice().next();
+        c.map(|c| (C::Input::len(&c), c))
     }
 }
 
@@ -162,11 +167,13 @@ where
     }
 }
 
-impl<'a, C> Parser<'a, C> for RangeInclusive<char>
+impl<'a, C, T> Parser<'a, C> for RangeInclusive<T>
 where
-    C: Format<Input = str>,
+    C: Format,
+    C::Input: Slice<Token = T>,
+    T: PartialOrd + Clone + Debug + 'static,
 {
-    type Output = char;
+    type Output = T;
     type Kind = Keep;
 
     fn parse(
@@ -175,16 +182,13 @@ where
         errs: &mut ErrorStack,
         _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
-        let c = input.slice().chars().next();
+        let c = input.slice().next();
         if let Some(c) = c
             && self.contains(&c)
         {
-            Some((c.len_utf8(), c))
+            Some((C::Input::len(&c), c))
         } else {
-            errs.error(
-                ParseError::ExpectedRange(self.clone()),
-                input.cur..input.cur,
-            );
+            errs.error(Expected(self.clone()), input.cur..input.cur);
             None
         }
     }

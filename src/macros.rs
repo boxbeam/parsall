@@ -68,13 +68,13 @@ macro_rules! err_type {
 #[macro_export]
 macro_rules! keep_type {
     (()) => {
-        $crate::output::Ignore
+        $crate::chain::Ignore
     };
     () => {
-        $crate::output::Ignore
+        $crate::chain::Ignore
     };
     ($ty:ty) => {
-        $crate::output::Keep
+        $crate::chain::Keep
     };
 }
 
@@ -127,9 +127,9 @@ macro_rules! parser2_inner {
 
             fn parse(
                 &mut self,
-                input: $crate::Input<'source, <$format as $crate::Format>::Input>,
+                input: $crate::Input<'source, <$format as $crate::format::Format>::Input>,
                 errs: &mut $crate::error::ErrorStack,
-                ctx: &<$format as $crate::Format>::Context,
+                ctx: &<$format as $crate::format::Format>::Context,
             ) -> $crate::ParserResult<Self::Output> {
                 let mut __parser = $crate::or!(
                     $(
@@ -157,9 +157,9 @@ macro_rules! parser2_inner {
 
                 fn parse(
                     &mut self,
-                    input: $crate::Input<'source, <$format as $crate::Format>::Input>,
+                    input: $crate::Input<'source, <$format as $crate::format::Format>::Input>,
                     errs: &mut $crate::error::ErrorStack,
-                    ctx: &<$format as $crate::Format>::Context,
+                    ctx: &<$format as $crate::format::Format>::Context,
                 ) -> $crate::ParserResult<Self::Output> {
                     let mut __parser = $crate::or!(
                         $(
@@ -197,7 +197,7 @@ macro_rules! parser {
 #[macro_export]
 macro_rules! format {
     () => {
-        $crate::Text
+        $crate::format::Text
     };
     ($t:ty) => {
         $t
@@ -234,7 +234,7 @@ macro_rules! pmatch {
 #[macro_export]
 macro_rules! plookahead {
     ( $($pat:pat => $parser:expr);* $(;)? ) => {{
-        $crate::parser_trait::parser_fn::<_, _, _, $crate::output::Keep>(move |input: Input<'_, str>, errs, ctx| {
+        $crate::parser_trait::parser_fn::<_, _, _, $crate::chain::Keep>(move |input: Input<'_, str>, errs, ctx| {
             match input.slice().chars().next() {
                 $(
                     Some($pat) => $parser.parse(input, errs, ctx),

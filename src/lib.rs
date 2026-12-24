@@ -1,10 +1,14 @@
 use std::io::Write;
 
-use crate::pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions};
+use crate::{
+    format::{Format, Slice},
+    pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions},
+};
 
+pub mod chain;
 pub mod error;
+pub mod format;
 pub mod macros;
-pub mod output;
 pub mod parser_prims;
 pub mod parser_trait;
 pub mod pretty;
@@ -67,45 +71,6 @@ where
             ..*self
         }
     }
-}
-
-pub trait Slice {
-    fn slice_from(&self, start: usize) -> &Self;
-    fn slice_to(&self, end: usize) -> &Self;
-}
-
-impl Slice for str {
-    fn slice_from(&self, start: usize) -> &Self {
-        &self[start.min(self.len())..]
-    }
-
-    fn slice_to(&self, end: usize) -> &Self {
-        &self[..end.min(self.len())]
-    }
-}
-
-impl Slice for [u8] {
-    fn slice_from(&self, start: usize) -> &Self {
-        &self[start.min(self.len())..]
-    }
-
-    fn slice_to(&self, end: usize) -> &Self {
-        &self[..end.min(self.len())]
-    }
-}
-
-pub trait Format: Sized {
-    type Input: ?Sized;
-    type Context;
-    type Whitespace: for<'a> Parser<'a, Self> + Default;
-}
-
-pub struct Text;
-
-impl Format for Text {
-    type Input = str;
-    type Context = ();
-    type Whitespace = Sep;
 }
 
 pub fn repl<O, C, P>(mut p: P) -> !

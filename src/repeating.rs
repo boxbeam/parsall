@@ -6,7 +6,7 @@ use std::{
 use crate::{
     Format, Input, ParserResult,
     error::ErrorStack,
-    output::{Ignore, Keep},
+    chain::{Ignore, Keep},
     parser_trait::{Parser, parser_fn},
 };
 
