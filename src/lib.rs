@@ -47,7 +47,7 @@ where
     T: ?Sized + Slice,
 {
     pub fn slice(&'a self) -> &'a T {
-        self.src.slice(self.cur)
+        self.src.slice_from(self.cur)
     }
 }
 
@@ -71,18 +71,27 @@ where
 }
 
 pub trait Slice {
-    fn slice(&self, start: usize) -> &Self;
+    fn slice_from(&self, start: usize) -> &Self;
+    fn slice_to(&self, end: usize) -> &Self;
 }
 
 impl Slice for str {
-    fn slice(&self, start: usize) -> &Self {
+    fn slice_from(&self, start: usize) -> &Self {
         &self[start.min(self.len())..]
+    }
+
+    fn slice_to(&self, end: usize) -> &Self {
+        &self[..end.min(self.len())]
     }
 }
 
 impl Slice for [u8] {
-    fn slice(&self, start: usize) -> &Self {
+    fn slice_from(&self, start: usize) -> &Self {
         &self[start.min(self.len())..]
+    }
+
+    fn slice_to(&self, end: usize) -> &Self {
+        &self[..end.min(self.len())]
     }
 }
 

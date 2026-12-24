@@ -1,4 +1,9 @@
-use std::{fmt::Display, marker::PhantomData, ops::Range};
+use std::{
+    fmt::{Debug, Display},
+    marker::PhantomData,
+    ops::Range,
+    panic::Location,
+};
 
 use crate::{
     Format, Input, ParseError, ParserResult, Slice, Text,
@@ -123,6 +128,42 @@ where
         parser_fn(move |input, errs, ctx| {
             let ctx = f(ctx);
             self.parse(input, errs, &ctx)
+        })
+    }
+
+    #[track_caller]
+    fn dbg(mut self) -> impl Parser<'a, C, Output = Self::Output, Kind = Self::Kind>
+    where
+        Self: Sized,
+        Self::Output: Debug,
+    {
+        let location = Location::caller();
+        parser_fn(move |input, errs, ctx| {
+            let location = format!(
+                "[{}:{}:{}]",
+                location.file(),
+                location.line(),
+                location.column()
+            );
+            let err_count = errs.len();
+            let val = self.parse(input, errs, ctx);
+            if let Some((len, val)) = val {
+                let range = input.cur..input.cur + len;
+                println!("{location} ({range:?}): {val:?}",);
+                Some((len, val))
+            } else {
+                let range = input.cur..errs.current_deepest().max(input.cur);
+                let errs = (err_count..errs.len())
+                    .flat_map(|i| errs.get(i))
+                    .map(|(e, _)| e)
+                    .reduce(|a, b| format!("{a}\n  {b}"));
+                if let Some(errs) = errs {
+                    println!("{location} ({range:?}) encountered errors:\n  {errs}",);
+                } else {
+                    println!("{location} ({range:?}): failed to parse");
+                };
+                None
+            }
         })
     }
 
@@ -265,7 +306,8 @@ where
         let mut dropped = self.drop();
         parser_fn(move |input, errs, ctx| {
             let (len, _) = dropped.parse(input, errs, ctx)?;
-            Some((len, input.src.slice(input.cur).slice(len)))
+            let slice = input.src.slice_from(input.cur).slice_to(len);
+            Some((len, slice))
         })
     }
 

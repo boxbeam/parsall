@@ -62,9 +62,23 @@ where
         &mut self,
         input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
-        ctx: &C::Context,
+        _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
-        Parser::<C>::parse(&mut self.as_bytes(), input, errs, ctx)
+        let num_matching = input
+            .bytes()
+            .iter()
+            .zip(self.bytes())
+            .take_while(|(a, b)| *a == b)
+            .count();
+        if num_matching == self.len() {
+            Some((self.len(), ()))
+        } else {
+            errs.error(
+                ParseError::ExpectedToken(self),
+                input.cur..input.cur + num_matching,
+            );
+            None
+        }
     }
 }
 
@@ -123,7 +137,14 @@ where
     ) -> ParserResult<Self::Output> {
         let mut buf = [0; 4];
         let str = self.encode_utf8(&mut buf);
-        if input.bytes().iter().zip(str.bytes()).all(|(a, b)| *a == b) {
+        if input
+            .bytes()
+            .iter()
+            .zip(str.bytes())
+            .take_while(|(a, b)| *a == b)
+            .count()
+            == self.len_utf8()
+        {
             Some((self.len_utf8(), ()))
         } else {
             errs.error(ParseError::ExpectedChar(*self), input.cur..input.cur);

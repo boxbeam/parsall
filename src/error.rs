@@ -7,9 +7,12 @@ use std::{
 
 pub struct Expected<T>(pub T);
 
-impl<T> Display for Expected<T> {
+impl<T> Display for Expected<T>
+where
+    T: Debug,
+{
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Expected {self}")
+        write!(f, "Expected {:?}", self.0)
     }
 }
 
