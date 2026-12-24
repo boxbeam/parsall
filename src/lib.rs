@@ -24,7 +24,7 @@ pub struct Input<'a> {
 
 impl<'a> Input<'a> {
     pub fn slice(&'a self) -> &'a str {
-        &self.src[self.cur..]
+        &self.src[self.cur.min(self.src.len())..]
     }
 }
 
