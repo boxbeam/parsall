@@ -1,7 +1,7 @@
 use std::ops::{RangeFull, RangeInclusive};
 
 use crate::{
-    Format, Input, ParseError, ParserResult,
+    Expected, Format, Input, ParseError, ParserResult,
     error::ErrorStack,
     output::{Ignore, Keep, OutputMode},
     parser_trait::{FixedLengthParser, Parser, parser_fn},
@@ -64,7 +64,37 @@ where
         errs: &mut ErrorStack,
         ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
-        lit::<C>(self).parse(input, errs, ctx)
+        Parser::<C>::parse(&mut self.as_bytes(), input, errs, ctx)
+    }
+}
+
+impl<'a, C> Parser<'a, C> for &'static [u8]
+where
+    C: Format,
+    C::Input: AsRef<[u8]>,
+{
+    type Output = ();
+    type Kind = Ignore;
+
+    fn parse(
+        &mut self,
+        input: Input<'a, C::Input>,
+        errs: &mut ErrorStack,
+        _ctx: &C::Context,
+    ) -> ParserResult<Self::Output> {
+        let lit = self.as_ref();
+        let num_matching = input
+            .bytes()
+            .iter()
+            .zip(lit)
+            .take_while(|(a, b)| a == b)
+            .count();
+        if num_matching == lit.len() {
+            Some((lit.len(), ()))
+        } else {
+            errs.error(Expected(lit), input.cur..input.cur + num_matching);
+            None
+        }
     }
 }
 
@@ -137,59 +167,6 @@ where
             None
         }
     }
-}
-
-fn lit<'a, C>(lit: &'static str) -> impl FixedLengthParser<'a, C, Output = (), Kind = Ignore>
-where
-    C: Format,
-    C::Input: AsRef<[u8]>,
-{
-    struct LitParser {
-        lit: &'static str,
-    }
-
-    impl<'a, C> Parser<'a, C> for LitParser
-    where
-        C: Format,
-        C::Input: AsRef<[u8]>,
-    {
-        type Kind = Ignore;
-        type Output = ();
-        fn parse(
-            &mut self,
-            input: Input<C::Input>,
-            errs: &mut ErrorStack,
-            _ctx: &C::Context,
-        ) -> ParserResult<()> {
-            let num_matching = input
-                .bytes()
-                .iter()
-                .zip(self.lit.bytes())
-                .take_while(|(a, b)| *a == b)
-                .count();
-            if num_matching == self.lit.len() {
-                Some((self.lit.len(), ()))
-            } else {
-                errs.error(
-                    ParseError::ExpectedLiteral(self.lit),
-                    input.cur..input.cur + num_matching,
-                );
-                None
-            }
-        }
-    }
-
-    impl<'a, C> FixedLengthParser<'a, C> for LitParser
-    where
-        C: Format,
-        C::Input: AsRef<[u8]>,
-    {
-        fn parsed_len(&self) -> usize {
-            self.lit.len()
-        }
-    }
-
-    LitParser { lit }
 }
 
 pub fn char_filter<'a, C>(

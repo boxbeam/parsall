@@ -5,6 +5,14 @@ use std::{
     ops::{Range, RangeInclusive},
 };
 
+pub struct Expected<T>(pub T);
+
+impl<T> Display for Expected<T> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Expected {self}")
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum ParseError {
     /// Thrown when a literal substring is expected.
