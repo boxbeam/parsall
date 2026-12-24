@@ -1,8 +1,8 @@
 use std::ops::{RangeFull, RangeInclusive};
 
 use crate::{
-    Expected, Format, Input, ParseError, ParserResult,
-    error::ErrorStack,
+    Format, Input, ParseError, ParserResult,
+    error::{ErrorStack, Expected},
     output::{Ignore, Keep, OutputMode},
     parser_trait::{FixedLengthParser, Parser, parser_fn},
 };

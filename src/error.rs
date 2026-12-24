@@ -42,7 +42,7 @@ impl Display for ParseError {
                 "Expected '{lit}'",
                 lit = lit.replace('\n', "<newline>").replace('\t', "<tab>"),
             ),
-            ParseError::ExpectedToken(token) => write!(f, "Expected {}", token.replace('_', " ")),
+            ParseError::ExpectedToken(token) => write!(f, "Expected {token}"),
             ParseError::UnexpectedToken => write!(f, "Unexpected token or end of input"),
             ParseError::ExpectedSymbol(items) => write!(f, "Expected a character in {items:?}"),
             ParseError::ExpectedChar(c) => write!(f, "Expected '{c}'"),
@@ -52,9 +52,6 @@ impl Display for ParseError {
         }
     }
 }
-
-#[derive(Debug)]
-pub struct ErrorLocation<E>(pub E, pub Range<usize>);
 
 struct ErrorEntry {
     offset: u32,

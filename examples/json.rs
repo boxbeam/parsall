@@ -55,7 +55,7 @@ parsers! {
     Comma { ",".pad() }
 
     List "list" -> JSONValue {
-        @l=Value.delim_by_opt(Comma).collect().pad().wrapped("[", "]") => JSONValue::List(l)
+        @l=Value.delim_by_opt(Comma).collect().pad().wrapped("[", "]").dbg() => JSONValue::List(l)
     }
 
     MapEntry -> (String, JSONValue) { Str, ":".pad(), Value }

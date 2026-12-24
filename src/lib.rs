@@ -11,10 +11,9 @@ pub mod pretty;
 pub mod repeating;
 pub mod tuple;
 
-pub use crate::{error::*, output::*, parser_prims::*, parser_trait::*};
+pub use crate::{error::ParseError, parser_prims::*, parser_trait::*};
 
 pub type ParserResult<T> = Option<(usize, T)>;
-pub type MatchResult<T, E> = Result<T, Option<ErrorLocation<E>>>;
 
 pub struct Input<'a, T: ?Sized> {
     pub src: &'a T,
