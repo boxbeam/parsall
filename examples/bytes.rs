@@ -13,14 +13,19 @@ parsers! {
     #![format(Bytes)]
     WS {}
 
-    pub TestSequence "test sequence" { [83, 84] }
+    pub TestSequence "test sequence" { [83, 84], (83u8..=84u8).drop() }
 }
 
 fn main() {
-    let input = [83, 84];
+    let input = [83, 84, 83];
     let result = TestSequence.try_match_full(&input);
     println!("{result:?}");
+
     let input = [83, 85];
+    let result = TestSequence.try_match_full(&input);
+    println!("{result:?}");
+
+    let input = [83, 84];
     let result = TestSequence.try_match_full(&input);
     println!("{result:?}");
 }
