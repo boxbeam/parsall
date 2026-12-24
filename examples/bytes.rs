@@ -11,7 +11,6 @@ impl Format for Bytes {
 
 parsers! {
     #![format(Bytes)]
-    WS {}
 
     pub TestSequence "test sequence" { [83, 84], (83u8..=84u8).drop() }
 }
