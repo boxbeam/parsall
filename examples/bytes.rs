@@ -10,11 +10,11 @@ impl Format for Bytes {
 parsers! {
     #![format(Bytes)]
 
-    pub TestSequence "test sequence" { [83, 84], (83u8..=84u8).drop(), 'c', "hi" }
+    pub TestSequence "test sequence" { [83, 84], 85, (83u8..=84u8).drop(), 'c', "hi" }
 }
 
 fn main() {
-    let input = [83, 84, 83, 'c' as u8, 'h' as u8, 'i' as u8];
+    let input = [83, 84, 85, 83, 'c' as u8, 'h' as u8, 'i' as u8];
     let result = TestSequence.try_match_full(&input);
     println!("{result:?}");
 

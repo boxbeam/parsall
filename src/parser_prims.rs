@@ -87,6 +87,29 @@ where
     }
 }
 
+impl<'a, C> Parser<'a, C> for u8
+where
+    C: Format,
+    C::Input: AsRef<[u8]>,
+{
+    type Output = ();
+    type Kind = Ignore;
+
+    fn parse(
+        &mut self,
+        input: Input<'a, C::Input>,
+        errs: &mut ErrorStack,
+        _ctx: &C::Context,
+    ) -> ParserResult<Self::Output> {
+        if input.bytes().next() == Some(*self) {
+            Some((1, ()))
+        } else {
+            errs.error(Expected(*self), input.cur..input.cur);
+            None
+        }
+    }
+}
+
 impl<'a, C, const N: usize> Parser<'a, C> for [u8; N]
 where
     C: Format,
