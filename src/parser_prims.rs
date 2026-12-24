@@ -82,7 +82,7 @@ where
     }
 }
 
-impl<'a, C> Parser<'a, C> for &'static [u8]
+impl<'a, C, const N: usize> Parser<'a, C> for [u8; N]
 where
     C: Format,
     C::Input: AsRef<[u8]>,
@@ -106,7 +106,7 @@ where
         if num_matching == lit.len() {
             Some((lit.len(), ()))
         } else {
-            errs.error(Expected(lit), input.cur..input.cur + num_matching);
+            errs.error(Expected(*self), input.cur..input.cur + num_matching);
             None
         }
     }

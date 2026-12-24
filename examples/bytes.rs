@@ -12,6 +12,15 @@ impl Format for Bytes {
 parsers! {
     #![format(Bytes)]
     WS {}
+
+    pub TestSequence "test sequence" { [83, 84] }
 }
 
-fn main() {}
+fn main() {
+    let input = [83, 84];
+    let result = TestSequence.try_match_full(&input);
+    println!("{result:?}");
+    let input = [83, 85];
+    let result = TestSequence.try_match_full(&input);
+    println!("{result:?}");
+}

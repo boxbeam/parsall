@@ -92,7 +92,7 @@ impl ErrorStack {
         }
     }
 
-    pub fn error<E: Display>(&mut self, err: E, loc: Range<usize>) {
+    pub fn error<E: Display + 'static>(&mut self, err: E, loc: Range<usize>) {
         match loc.end.cmp(&self.deepest) {
             Ordering::Less => (),
             Ordering::Equal => self.push(err, loc),
