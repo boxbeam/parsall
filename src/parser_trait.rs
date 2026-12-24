@@ -413,11 +413,28 @@ where
         parser_fn(move |input, errs, ctx| {
             let mut pad = C::Whitespace::default();
 
-            let (len, _) = pad.parse(input, errs, ctx)?;
-            let mut offset = len;
+            let (mut offset, _) = pad.parse(input, errs, ctx)?;
             let (len, val) = self.parse(input.skip(offset), errs, ctx)?;
             offset += len;
             let (len, _) = pad.parse(input.skip(offset), errs, ctx)?;
+            offset += len;
+            Some((offset, val))
+        })
+    }
+
+    #[inline(always)]
+    fn surround(
+        mut self,
+        mut other: impl Parser<'a, C>,
+    ) -> impl Parser<'a, C, Output = Self::Output, Kind = Self::Kind>
+    where
+        Self: Sized,
+    {
+        parser_fn(move |input, errs, ctx| {
+            let (mut offset, _) = other.parse(input, errs, ctx)?;
+            let (len, val) = self.parse(input.skip(offset), errs, ctx)?;
+            offset += len;
+            let (len, _) = other.parse(input.skip(offset), errs, ctx)?;
             offset += len;
             Some((offset, val))
         })
