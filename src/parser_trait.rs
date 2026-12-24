@@ -1,7 +1,7 @@
 use std::{fmt::Display, marker::PhantomData, ops::Range};
 
 use crate::{
-    Format, Input, ParseError, ParserResult, Text,
+    Format, Input, ParseError, ParserResult, Slice, Text,
     error::ErrorStack,
     output::{Ignore, Keep, OptionalOutput, OutputMode},
     parser_prims::Then,
@@ -10,7 +10,7 @@ use crate::{
 
 pub fn parser_fn<'a, F, C, T, K>(f: F) -> impl Parser<'a, C, Output = T, Kind = K>
 where
-    F: FnMut(Input<'a>, &mut ErrorStack, &C::Context) -> ParserResult<T>,
+    F: FnMut(Input<'a, C::Input>, &mut ErrorStack, &C::Context) -> ParserResult<T>,
     T: 'a,
     K: OutputMode,
     C: Format,
@@ -22,7 +22,7 @@ where
 
     impl<'a, F, C, T, K> Parser<'a, C> for FnParser<F, K>
     where
-        F: FnMut(Input<'a>, &mut ErrorStack, &C::Context) -> ParserResult<T>,
+        F: FnMut(Input<'a, C::Input>, &mut ErrorStack, &C::Context) -> ParserResult<T>,
         T: 'a,
         K: OutputMode,
         C: Format,
@@ -32,7 +32,7 @@ where
 
         fn parse(
             &mut self,
-            input: Input<'a>,
+            input: Input<'a, C::Input>,
             errs: &mut ErrorStack,
             ctx: &C::Context,
         ) -> ParserResult<Self::Output> {
@@ -55,12 +55,15 @@ where
 
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
         ctx: &C::Context,
     ) -> ParserResult<Self::Output>;
 
-    fn try_match(&mut self, input: &'a str) -> Result<Self::Output, Vec<(String, Range<usize>)>>
+    fn try_match(
+        &mut self,
+        input: &'a C::Input,
+    ) -> Result<Self::Output, Vec<(String, Range<usize>)>>
     where
         C::Context: Default,
     {
@@ -75,16 +78,17 @@ where
 
     fn try_match_full(
         &mut self,
-        input: &'a str,
+        input: &'a C::Input,
     ) -> Result<Self::Output, Vec<(String, Range<usize>)>>
     where
         C::Context: Default,
+        C::Input: AsRef<[u8]>,
     {
         let input = Input { src: input, cur: 0 };
         let mut ctx = Default::default();
         let mut errs = ErrorStack::new();
         match self.parse(input, &mut errs, &mut ctx) {
-            Some((len, e)) if len == input.src.len() => Ok(e),
+            Some((len, e)) if len == input.bytes().len() => Ok(e),
             _ => Err(errs.iter().collect()),
         }
     }
@@ -253,14 +257,15 @@ where
     }
 
     #[inline(always)]
-    fn slice(self) -> impl Parser<'a, C, Output = &'a str, Kind = Keep>
+    fn slice(self) -> impl Parser<'a, C, Output = &'a C::Input, Kind = Keep>
     where
         Self: Sized,
+        C::Input: Slice + 'a,
     {
         let mut dropped = self.drop();
         parser_fn(move |input, errs, ctx| {
             let (len, _) = dropped.parse(input, errs, ctx)?;
-            Some((len, &input.src[input.cur..input.cur + len]))
+            Some((len, input.src.slice(input.cur).slice(len)))
         })
     }
 
@@ -399,7 +404,7 @@ where
 
             fn parse(
                 &mut self,
-                input: Input<'a>,
+                input: Input<'a, C::Input>,
                 errs: &mut ErrorStack,
                 ctx: &C::Context,
             ) -> ParserResult<Self::Output> {
@@ -433,7 +438,7 @@ where
 
             fn parse(
                 &mut self,
-                input: Input<'a>,
+                input: Input<'a, C::Input>,
                 errs: &mut ErrorStack,
                 ctx: &C::Context,
             ) -> ParserResult<Self::Output> {

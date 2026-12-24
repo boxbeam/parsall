@@ -13,7 +13,7 @@ where
 
     fn parse(
         &mut self,
-        input: crate::Input<'p>,
+        input: crate::Input<'p, C::Input>,
         errs: &mut crate::error::ErrorStack,
         ctx: &C::Context,
     ) -> crate::ParserResult<Self::Output> {
@@ -50,7 +50,7 @@ macro_rules! impl_parser_tuple {
 
             fn parse(
                 &mut self,
-                input: crate::Input<'a>,
+                input: crate::Input<'a, Ctx::Input>,
                 errs: &mut $crate::error::ErrorStack,
                 ctx: &Ctx::Context,
             ) -> crate::ParserResult<Self::Output> {

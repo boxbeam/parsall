@@ -16,31 +16,73 @@ pub use crate::{error::*, output::*, parser_prims::*, parser_trait::*};
 pub type ParserResult<T> = Option<(usize, T)>;
 pub type MatchResult<T, E> = Result<T, Option<ErrorLocation<E>>>;
 
-#[derive(Clone, Copy)]
-pub struct Input<'a> {
-    pub src: &'a str,
+pub struct Input<'a, T: ?Sized> {
+    pub src: &'a T,
     pub cur: usize,
 }
 
-impl<'a> Input<'a> {
-    pub fn slice(&'a self) -> &'a str {
-        &self.src[self.cur.min(self.src.len())..]
+impl<'a, T: ?Sized> Clone for Input<'a, T> {
+    fn clone(&self) -> Self {
+        Self {
+            src: self.src,
+            cur: self.cur,
+        }
+    }
+}
+impl<'a, T: ?Sized> Copy for Input<'a, T> {}
+
+impl<'a, T> Input<'a, T>
+where
+    &'a T: AsRef<[u8]>,
+    T: ?Sized,
+{
+    pub fn bytes(&'a self) -> &'a [u8] {
+        let src = self.src.as_ref();
+        &src[self.cur.min(src.len())..]
     }
 }
 
-impl<'a> From<&'a str> for Input<'a> {
+impl<'a, T> Input<'a, T>
+where
+    T: ?Sized + Slice,
+{
+    pub fn slice(&'a self) -> &'a T {
+        self.src.slice(self.cur)
+    }
+}
+
+impl<'a> From<&'a str> for Input<'a, str> {
     fn from(value: &'a str) -> Self {
         Input { src: value, cur: 0 }
     }
 }
 
-impl<'a> Input<'a> {
+impl<'a, T> Input<'a, T>
+where
+    T: ?Sized,
+{
     #[must_use]
     pub fn skip(&self, len: usize) -> Self {
         Input {
             cur: self.cur + len,
             ..*self
         }
+    }
+}
+
+pub trait Slice {
+    fn slice(&self, start: usize) -> &Self;
+}
+
+impl Slice for str {
+    fn slice(&self, start: usize) -> &Self {
+        &self[start.min(self.len())..]
+    }
+}
+
+impl Slice for [u8] {
+    fn slice(&self, start: usize) -> &Self {
+        &self[start.min(self.len())..]
     }
 }
 
@@ -63,7 +105,7 @@ where
     P: Sized + for<'a> Parser<'a, C, Output = O>,
     C: Format,
     O: std::fmt::Debug,
-    C: Format,
+    C: Format<Input = str>,
     C::Context: Default,
 {
     print!("> ");

@@ -127,7 +127,7 @@ macro_rules! parser2_inner {
 
             fn parse(
                 &mut self,
-                input: $crate::Input<'source>,
+                input: $crate::Input<'source, <$format as $crate::Format>::Input>,
                 errs: &mut $crate::error::ErrorStack,
                 ctx: &<$format as $crate::Format>::Context,
             ) -> $crate::ParserResult<Self::Output> {
@@ -157,7 +157,7 @@ macro_rules! parser2_inner {
 
                 fn parse(
                     &mut self,
-                    input: $crate::Input<'source>,
+                    input: $crate::Input<'source, <$format as $crate::Format>::Input>,
                     errs: &mut $crate::error::ErrorStack,
                     ctx: &<$format as $crate::Format>::Context,
                 ) -> $crate::ParserResult<Self::Output> {
@@ -234,7 +234,7 @@ macro_rules! pmatch {
 #[macro_export]
 macro_rules! plookahead {
     ( $($pat:pat => $parser:expr);* $(;)? ) => {{
-        $crate::parser_trait::parser_fn::<_, _, _, $crate::output::Keep>(move |input, errs, ctx| {
+        $crate::parser_trait::parser_fn::<_, _, _, $crate::output::Keep>(move |input: Input<'_, str>, errs, ctx| {
             match input.slice().chars().next() {
                 $(
                     Some($pat) => $parser.parse(input, errs, ctx),

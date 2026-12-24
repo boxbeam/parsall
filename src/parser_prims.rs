@@ -16,7 +16,7 @@ where
 
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         _errs: &mut ErrorStack,
         _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
@@ -34,7 +34,7 @@ where
 
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
         _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
@@ -52,14 +52,15 @@ where
 
 impl<'a, C> Parser<'a, C> for &'static str
 where
-    C: Format<Input = str>,
+    C: Format,
+    C::Input: AsRef<[u8]>,
 {
     type Output = ();
     type Kind = Ignore;
 
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
         ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
@@ -78,18 +79,21 @@ where
 
 impl<'a, C> Parser<'a, C> for char
 where
-    C: Format<Input = str>,
+    C: Format,
+    C::Input: AsRef<[u8]>,
 {
     type Output = ();
     type Kind = Ignore;
 
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
         _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
-        if input.slice().starts_with(*self) {
+        let mut buf = [0; 4];
+        let str = self.encode_utf8(&mut buf);
+        if input.bytes().iter().zip(str.bytes()).all(|(a, b)| *a == b) {
             Some((self.len_utf8(), ()))
         } else {
             errs.error(ParseError::ExpectedChar(*self), input.cur..input.cur);
@@ -116,7 +120,7 @@ where
 
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
         _ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
@@ -137,7 +141,8 @@ where
 
 fn lit<'a, C>(lit: &'static str) -> impl FixedLengthParser<'a, C, Output = (), Kind = Ignore>
 where
-    C: Format<Input = str>,
+    C: Format,
+    C::Input: AsRef<[u8]>,
 {
     struct LitParser {
         lit: &'static str,
@@ -145,21 +150,22 @@ where
 
     impl<'a, C> Parser<'a, C> for LitParser
     where
-        C: Format<Input = str>,
+        C: Format,
+        C::Input: AsRef<[u8]>,
     {
         type Kind = Ignore;
         type Output = ();
         fn parse(
             &mut self,
-            input: Input,
+            input: Input<C::Input>,
             errs: &mut ErrorStack,
             _ctx: &C::Context,
         ) -> ParserResult<()> {
             let num_matching = input
-                .slice()
                 .bytes()
+                .iter()
                 .zip(self.lit.bytes())
-                .take_while(|(a, b)| a == b)
+                .take_while(|(a, b)| *a == b)
                 .count();
             if num_matching == self.lit.len() {
                 Some((self.lit.len(), ()))
@@ -175,7 +181,8 @@ where
 
     impl<'a, C> FixedLengthParser<'a, C> for LitParser
     where
-        C: Format<Input = str>,
+        C: Format,
+        C::Input: AsRef<[u8]>,
     {
         fn parsed_len(&self) -> usize {
             self.lit.len()
@@ -192,7 +199,7 @@ pub fn char_filter<'a, C>(
 where
     C: Format<Input = str>,
 {
-    parser_fn(move |input, errs, _ctx| {
+    parser_fn(move |input: Input<C::Input>, errs, _ctx| {
         let next_char = input.slice().chars().next();
         if let Some(c) = next_char
             && filter(c)
@@ -220,7 +227,7 @@ where
     type Output = <P1::Kind as OutputMode>::Output<P2::Kind, P1::Output, P2::Output>;
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
         ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
@@ -254,7 +261,7 @@ where
 
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
         ctx: &<C as Format>::Context,
     ) -> ParserResult<Self::Output> {

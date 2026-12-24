@@ -79,7 +79,7 @@ where
 
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
         ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
@@ -161,7 +161,7 @@ where
         {
             offset: &'p mut usize,
             ctx: &'p C::Context,
-            input: Input<'src>,
+            input: Input<'src, C::Input>,
             errs: &'p mut ErrorStack,
             parser: &'p mut P,
             count: &'p mut usize,
@@ -281,7 +281,7 @@ where
 
     fn parse(
         &mut self,
-        input: Input<'a>,
+        input: Input<'a, C::Input>,
         errs: &mut ErrorStack,
         ctx: &C::Context,
     ) -> ParserResult<Self::Output> {
@@ -315,7 +315,7 @@ where
         where
             C: Format,
         {
-            input: Input<'src>,
+            input: Input<'src, C::Input>,
             errs: &'p mut ErrorStack,
             offset: &'p mut usize,
             elem: &'p mut Elem,
