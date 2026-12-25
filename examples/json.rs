@@ -41,7 +41,7 @@ parsers! {
 
     Null -> JSONValue { "null" => JSONValue::Null }
 
-    Digits { ('0'..='9').rep() }
+    Digits { ('0'..='9').label("digit").rep() }
 
     Float "float" -> JSONValue, ParseFloatError {
         @s=("-".opt(), Digits, (".", Digits).opt()).slice() => Ok(JSONValue::Float(s.parse()?))

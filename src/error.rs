@@ -160,9 +160,13 @@ impl ErrorStack {
     }
 
     pub fn label(&mut self, start: usize, errs_start: usize, label: &'static str) {
-        if self.deepest <= start {
-            self.truncate(errs_start);
-            self.error(ParseError::ExpectedToken(label), start..start);
+        if self.deepest >= start {
+            if self.deepest > start {
+                self.truncate(0);
+            } else {
+                self.truncate(errs_start);
+            }
+            self.push(ParseError::ExpectedToken(label), start..start);
         }
     }
 }

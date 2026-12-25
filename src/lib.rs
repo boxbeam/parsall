@@ -2,7 +2,7 @@ use std::io::Write;
 
 use crate::{
     format::{Format, Slice},
-    pretty::{ErrorInspector, MergeExpected, PrettyBuffer, PrettyOptions},
+    pretty::{ColorChar, PrettyBuffer, PrettyOptions},
 };
 
 pub mod chain;
@@ -88,16 +88,20 @@ where
         let result = p.try_match_full(&line);
         match result {
             Ok(v) => println!("{v:?}"),
-            Err(mut errs) => {
-                MergeExpected.inspect(&mut errs);
-                let options = PrettyOptions::default();
-                for (err, loc) in errs {
-                    let mut pretty = PrettyBuffer::default();
-                    pretty.push(&line);
-                    pretty.highlight(loc, options.error_format);
-                    pretty.push(&err);
-                    pretty.format_span(0..err.len(), options.error_format);
-                    println!("\n{}", pretty.build());
+            Err(errs) => {
+                println!();
+                let errs = pretty::pretty(errs, &line);
+                for err in errs.errors {
+                    let mut buffer = PrettyBuffer::default();
+                    let options = PrettyOptions::default();
+                    err.snippet.display(&mut buffer, &options);
+                    buffer.push(&err.error, false);
+                    buffer.format_span(0..err.error.len(), options.error_format);
+                    buffer.divider = ColorChar {
+                        format: Some(options.line_number_format),
+                        c: '|',
+                    };
+                    println!("{}", buffer.build());
                 }
             }
         }

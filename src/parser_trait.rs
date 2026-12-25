@@ -108,7 +108,7 @@ where
         Self: Sized,
     {
         parser_fn(move |input, errs, ctx| {
-            let start = input.cur;
+            let start = errs.current_deepest();
             let errs_start = errs.len();
             let result = self.parse(input, errs, ctx);
             if result.is_none() {
