@@ -57,6 +57,7 @@ struct ErrorEntry {
     offset: u32,
     vtable: VTable,
     loc: Range<usize>,
+    total_pushed: usize,
 }
 
 #[derive(Clone, Copy)]
@@ -69,6 +70,7 @@ struct VTable {
 pub struct ErrorStack {
     alloc: Vec<u8>,
     len: usize,
+    total_pushed: usize,
     deepest: usize,
     entries: Vec<ErrorEntry>,
 }
@@ -87,6 +89,7 @@ impl ErrorStack {
         Self {
             alloc: vec![],
             len: 0,
+            total_pushed: 0,
             deepest: 0,
             entries: vec![],
         }
@@ -113,18 +116,24 @@ impl ErrorStack {
         let entry = ErrorEntry {
             offset: self.len as u32,
             vtable: *vtable::<E>(),
+            total_pushed: self.total_pushed,
             loc,
         };
 
         self.entries.push(entry);
 
         self.len += std::mem::size_of::<E>();
+        self.total_pushed += 1;
     }
 
     pub fn get(&self, i: usize) -> Option<(String, Range<usize>)> {
         let entry = self.entries.get(i)?;
         let ptr = unsafe { self.alloc.as_ptr().offset(entry.offset as isize) } as *mut ();
         Some(unsafe { ((entry.vtable.display)(ptr), entry.loc.clone()) })
+    }
+
+    pub fn total_pushed(&self) -> usize {
+        self.total_pushed
     }
 
     pub fn current_deepest(&self) -> usize {
@@ -160,13 +169,17 @@ impl ErrorStack {
     }
 
     pub fn label(&mut self, start: usize, errs_start: usize, label: &'static str) {
-        if self.deepest >= start {
-            if self.deepest > start {
-                self.truncate(0);
-            } else {
-                self.truncate(errs_start);
+        if self.deepest == start {
+            let mut truncate = 0;
+            for (i, e) in self.entries.iter().enumerate().rev() {
+                if e.total_pushed < errs_start {
+                    break;
+                }
+                truncate = i;
             }
-            self.push(ParseError::ExpectedToken(label), start..start);
+            self.truncate(truncate);
+
+            self.error(ParseError::ExpectedToken(label), start..start);
         }
     }
 }

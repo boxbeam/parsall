@@ -19,9 +19,9 @@ enum Operation {
 }
 
 parsers! {
-    Digits {('0'..='9').rep()}
+    Digits {('0'..='9').label("digit").rep()}
 
-    Float -> f64, ParseFloatError {
+    Float "number" -> f64, ParseFloatError {
         @s=(Digits, ('.', Digits).opt()).slice() => s.parse()
     }
 
