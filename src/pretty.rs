@@ -69,7 +69,7 @@ impl ErrorInspector for MergeExpected {
 
 #[derive(Copy, Clone)]
 pub struct ColorChar {
-    pub format: Option<Format>,
+    pub format: Option<Formatting>,
     pub c: char,
 }
 
@@ -122,9 +122,9 @@ pub enum Color {
 }
 
 #[derive(Clone, Copy)]
-pub struct Format(Style, Color);
+pub struct Formatting(Style, Color);
 
-impl Display for Format {
+impl Display for Formatting {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "\x1b[{};{}", self.0.code(), self.1.code())
     }
@@ -132,8 +132,8 @@ impl Display for Format {
 
 #[derive(Clone)]
 pub struct PrettyOptions {
-    pub error_format: Format,
-    pub line_number_format: Format,
+    pub error_format: Formatting,
+    pub line_number_format: Formatting,
     pub underline: char,
     pub caret: char,
 }
@@ -141,10 +141,10 @@ pub struct PrettyOptions {
 impl Default for PrettyOptions {
     fn default() -> Self {
         Self {
-            error_format: Format(Style::Bold, Color::Red),
+            error_format: Formatting(Style::Bold, Color::Red),
             underline: '_',
             caret: '^',
-            line_number_format: Format(Style::Bold, Color::Blue),
+            line_number_format: Formatting(Style::Bold, Color::Blue),
         }
     }
 }
@@ -207,7 +207,7 @@ impl PrettyBuffer {
         });
     }
 
-    pub fn format_span(&mut self, span: Range<usize>, format: Format) {
+    pub fn format_span(&mut self, span: Range<usize>, format: Formatting) {
         let i = self.last();
         let line = &mut self.lines[i];
         for i in span {
@@ -215,7 +215,7 @@ impl PrettyBuffer {
         }
     }
 
-    pub fn highlight(&mut self, span: Range<usize>, format: Format, fill: char, pointer: char) {
+    pub fn highlight(&mut self, span: Range<usize>, format: Formatting, fill: char, pointer: char) {
         self.ensure_width(span.end + 1);
         self.push("", false);
         let last = self.last();
@@ -239,7 +239,7 @@ impl PrettyBuffer {
         }
     }
 
-    pub fn prefix(&mut self, pfx: &str, format: Format) {
+    pub fn prefix(&mut self, pfx: &str, format: Formatting) {
         let i = self.last();
         let mut prefix = vec![];
         for c in pfx.chars() {
