@@ -107,7 +107,7 @@ impl ErrorStack {
         }
     }
 
-    fn push<E: Display>(&mut self, err: E, loc: Range<usize>) {
+    fn push<E: Display + 'static>(&mut self, err: E, loc: Range<usize>) {
         let min_bytes = self.len + std::mem::size_of_val(&err);
         self.alloc.reserve(min_bytes);
         let ptr: *mut E = unsafe { self.alloc.as_mut_ptr().add(self.len).cast() };
