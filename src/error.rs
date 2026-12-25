@@ -54,7 +54,7 @@ impl Display for ParseError {
 }
 
 struct ErrorEntry {
-    offset: u32,
+    offset: usize,
     vtable: VTable,
     loc: Range<usize>,
     total_pushed: usize,
@@ -114,7 +114,7 @@ impl ErrorStack {
         unsafe { ptr.write_unaligned(err) };
 
         let entry = ErrorEntry {
-            offset: self.len as u32,
+            offset: self.len,
             vtable: *vtable::<E>(),
             total_pushed: self.total_pushed,
             loc,
@@ -152,7 +152,7 @@ impl ErrorStack {
         if i >= self.len() {
             return;
         }
-        self.len = self.entries[i].offset as usize;
+        self.len = self.entries[i].offset;
         for entry in self.entries.drain(i..) {
             let ptr = unsafe { self.alloc.as_mut_ptr().offset(entry.offset as isize) } as *mut ();
             unsafe { (entry.vtable.drop)(ptr) }
@@ -170,17 +170,21 @@ impl ErrorStack {
 
     pub fn label(&mut self, start: usize, errs_start: usize, label: &'static str) {
         if self.deepest == start {
-            let mut truncate = 0;
-            for (i, e) in self.entries.iter().enumerate().rev() {
-                if e.total_pushed < errs_start {
+            let mut entries_len = self.entries.len();
+            // Truncate operation starting from the back, so unsafe truncation logic is duplicated
+            for entry in self.entries.iter().rev() {
+                if entry.total_pushed < errs_start {
                     break;
                 }
-                truncate = i;
+                let ptr =
+                    unsafe { self.alloc.as_mut_ptr().offset(entry.offset as isize) } as *mut ();
+                unsafe { (entry.vtable.drop)(ptr) }
+                self.len = entry.offset;
+                entries_len -= 1;
             }
-            self.truncate(truncate);
-
-            self.error(ParseError::ExpectedToken(label), start..start);
+            self.entries.truncate(entries_len);
         }
+        self.error(ParseError::ExpectedToken(label), start..start);
     }
 }
 
