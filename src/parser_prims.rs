@@ -79,7 +79,7 @@ where
             Some((self.len(), ()))
         } else {
             errs.error(
-                ParseError::ExpectedToken(self),
+                ParseError::ExpectedLiteral(self),
                 input.cur..input.cur + num_matching,
             );
             None
