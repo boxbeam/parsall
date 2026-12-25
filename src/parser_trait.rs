@@ -372,7 +372,7 @@ where
     }
 
     #[inline(always)]
-    fn lookahead(mut self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
+    fn peek(mut self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
     where
         Self: Sized,
     {
@@ -383,7 +383,7 @@ where
     }
 
     #[inline(always)]
-    fn not(mut self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
+    fn peek_not(mut self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
     where
         Self: Sized,
     {
@@ -448,7 +448,7 @@ where
     fn parsed_len(&self) -> usize;
 
     #[inline(always)]
-    fn lookbehind(self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
+    fn peek_behind(self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
     where
         Self: Sized,
     {
@@ -482,7 +482,7 @@ where
     }
 
     #[inline(always)]
-    fn not_lookbehind(self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
+    fn peek_not_behind(self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
     where
         Self: Sized,
     {
