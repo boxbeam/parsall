@@ -5,8 +5,8 @@ use std::{
 
 use crate::{
     Format, Input, ParserResult,
-    error::ErrorStack,
     chain::{Ignore, Keep},
+    error::ErrorStack,
     parser_trait::{Parser, parser_fn},
 };
 
@@ -180,9 +180,10 @@ where
                 if *self.count >= self.bound.max() {
                     return None;
                 }
-                let (len, elem) = self.parser.parse(self.input, self.errs, self.ctx)?;
+                let (len, elem) =
+                    self.parser
+                        .parse(self.input.skip(*self.offset), self.errs, self.ctx)?;
                 *self.count += 1;
-                self.input = self.input.skip(len);
                 *self.offset += len;
                 Some(elem)
             }
