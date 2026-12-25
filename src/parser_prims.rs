@@ -11,6 +11,31 @@ use crate::{
     parser_trait::{FixedLengthParser, Parser, parser_fn},
 };
 
+#[derive(Default)]
+pub struct Silent<P>(pub P);
+
+impl<'a, P, C> Parser<'a, C> for Silent<P>
+where
+    P: Parser<'a, C>,
+    C: Format,
+{
+    type Output = P::Output;
+    type Kind = P::Kind;
+
+    fn parse(
+        &mut self,
+        input: Input<'a, <C as Format>::Input>,
+        errs: &mut ErrorStack,
+        ctx: &<C as Format>::Context,
+    ) -> ParserResult<Self::Output> {
+        let deepest = errs.current_deepest();
+        errs.set_deepest(usize::MAX);
+        let result = self.0.parse(input, errs, ctx);
+        errs.set_deepest(deepest);
+        result
+    }
+}
+
 impl<'a, C> Parser<'a, C> for RangeFull
 where
     C: Format,

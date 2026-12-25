@@ -1,4 +1,7 @@
-use parsall::*;
+use parsall::{
+    format::{Format, Whitespace},
+    *,
+};
 use std::{
     collections::HashMap,
     num::{ParseFloatError, ParseIntError},
@@ -14,7 +17,20 @@ pub enum JSONValue {
     Map(HashMap<String, JSONValue>),
 }
 
+struct JSON;
+
+impl Format for JSON {
+    type Input = str;
+    type Context = ();
+}
+
+impl Whitespace for JSON {
+    type Whitespace = Silent<Sep>;
+}
+
 parsers! {
+    #![format(JSON)]
+
     Hex -> char { char_filter("hex digit", |c| c.is_digit(16)) }
     HexCode "hex code" -> char, ParseIntError {
         @c=Hex.rep_n(4).slice() => {

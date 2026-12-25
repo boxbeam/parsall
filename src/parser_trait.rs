@@ -100,6 +100,14 @@ where
     }
 
     #[inline(always)]
+    fn silent(mut self) -> impl Parser<'a, C, Output = Self::Output, Kind = Self::Kind>
+    where
+        Self: Sized,
+    {
+        crate::Silent(self)
+    }
+
+    #[inline(always)]
     fn label(
         mut self,
         label: &'static str,
