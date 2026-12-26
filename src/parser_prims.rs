@@ -135,6 +135,16 @@ where
     }
 }
 
+impl<'a, C> FixedLengthParser<'a, C> for u8
+where
+    C: Format,
+    C::Input: AsRef<[u8]>,
+{
+    fn parsed_len(&self) -> usize {
+        1
+    }
+}
+
 impl<'a, C, const N: usize> Parser<'a, C> for [u8; N]
 where
     C: Format,
@@ -162,6 +172,16 @@ where
             errs.error(Expected(*self), input.cur..input.cur + num_matching);
             None
         }
+    }
+}
+
+impl<'a, C, const N: usize> FixedLengthParser<'a, C> for [u8; N]
+where
+    C: Format,
+    C::Input: AsRef<[u8]>,
+{
+    fn parsed_len(&self) -> usize {
+        N
     }
 }
 

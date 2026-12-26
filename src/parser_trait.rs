@@ -100,7 +100,7 @@ where
     }
 
     #[inline(always)]
-    fn silent(mut self) -> impl Parser<'a, C, Output = Self::Output, Kind = Self::Kind>
+    fn silent(self) -> impl Parser<'a, C, Output = Self::Output, Kind = Self::Kind>
     where
         Self: Sized,
     {
@@ -391,7 +391,7 @@ where
     }
 
     #[inline(always)]
-    fn peek_not(mut self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
+    fn not(mut self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
     where
         Self: Sized,
     {
@@ -490,7 +490,7 @@ where
     }
 
     #[inline(always)]
-    fn peek_not_behind(self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
+    fn not_behind(self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
     where
         Self: Sized,
     {

@@ -50,7 +50,7 @@ parsers! {
     }
 
     StrChars -> &'source str {
-        (['"', '\\'].peek_not(), ..).label("string contents").rep_opt().slice();
+        (['"', '\\'].not(), ..).label("string contents").rep_opt().slice();
     }
 
     Str "string" -> String { '"', StrChars.delim_by_opt(EscapeSeq).join(), '"' }
