@@ -188,19 +188,10 @@ impl Display for Formatting {
 pub struct PrettyOptions {
     pub error_format: Formatting,
     pub column_format: Formatting,
-    pub sidebar_format: Formatting,
-    pub divider: char,
+    pub line_format: Formatting,
+    pub divider: ColorChar,
     pub underline: char,
     pub caret: char,
-}
-
-impl PrettyOptions {
-    fn divider(&self) -> ColorChar {
-        ColorChar {
-            format: Some(self.sidebar_format),
-            c: self.divider,
-        }
-    }
 }
 
 impl Default for PrettyOptions {
@@ -208,8 +199,11 @@ impl Default for PrettyOptions {
         Self {
             error_format: Formatting(Style::Bold, Color::Red),
             column_format: Formatting(Style::Regular, Color::Gray),
-            sidebar_format: Formatting(Style::Bold, Color::Blue),
-            divider: '|',
+            line_format: Formatting(Style::Bold, Color::Cyan),
+            divider: ColorChar {
+                format: Some(Formatting(Style::Bold, Color::Blue)),
+                c: '|',
+            },
             underline: '_',
             caret: '^',
         }
@@ -404,18 +398,20 @@ pub struct CodeSnippet<'a> {
 
 fn line_prefix(line: usize, col: usize, options: &PrettyOptions) -> ColorString {
     let mut prefix = ColorString::new();
-    prefix.push_formatted(&line.to_string(), options.sidebar_format);
+    prefix.push_formatted(&line.to_string(), options.line_format);
     prefix.push_formatted(":", options.column_format);
     prefix.push_formatted(&col.to_string(), options.column_format);
     prefix
 }
+
+fn show_line() {}
 
 impl<'a> CodeSnippet<'a> {
     pub fn display(&self, buffer: &mut PrettyBuffer, options: &PrettyOptions) {
         if self.loc.start.line == self.loc.end.line {
             buffer.push(
                 ColorString::from_str(grab_line(self.source, self.loc.start.byte)),
-                Some(options.divider()),
+                Some(options.divider),
             );
             let prefix = line_prefix(self.loc.end.line, self.loc.end.col, options);
             buffer.prefix(prefix);
@@ -425,7 +421,7 @@ impl<'a> CodeSnippet<'a> {
                 options.error_format,
                 options.underline,
                 options.caret,
-                options.divider(),
+                options.divider,
             );
         } else if self.loc.end.line > 0 && self.loc.start.line == self.loc.end.line - 1 {
             todo!("Multiline snippets")
@@ -439,6 +435,6 @@ impl<'a> RichError<'a> {
     pub fn display(&self, buffer: &mut PrettyBuffer, options: &PrettyOptions) {
         self.snippet.display(buffer, options);
         let line = ColorString::formatted(&self.error, options.error_format);
-        buffer.push(line, Some(options.divider()));
+        buffer.push(line, Some(options.divider));
     }
 }

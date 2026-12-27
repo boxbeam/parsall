@@ -87,7 +87,7 @@ where
         let line = line.unwrap();
         let result = p.try_match_full(&line);
         match result {
-            Ok(v) => println!("{v:?}"),
+            Ok(v) => println!("\n{v:?}"),
             Err(errs) => println!("\n{}", pretty::pretty(errs, &line)),
         }
 
