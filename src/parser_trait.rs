@@ -119,9 +119,7 @@ where
             let start = input.cur;
             let errs_start = errs.total_pushed();
             let result = self.parse(input, errs, ctx);
-            if result.is_none() {
-                errs.label(start, errs_start, label);
-            }
+            errs.label(start, errs_start, label);
             result
         })
     }
@@ -362,7 +360,7 @@ where
     }
 
     #[inline(always)]
-    fn wrapped(
+    fn wrap(
         mut self,
         mut before: &'static str,
         mut after: &'static str,

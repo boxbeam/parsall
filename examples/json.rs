@@ -36,15 +36,15 @@ parsers! {
         }
     }
 
-    StrChars -> &'source str {
-        (['"', '\\'].not(), ..).label("string contents").rep_opt().slice();
+    StrChars "string contents" -> &'source str {
+        (['"', '\\'].not(), ..).rep_opt().slice();
     }
 
     Str "string" -> String { '"', StrChars.delim_by_opt(EscapeSeq).join(), '"' }
 
     Null -> JSONValue { "null" => JSONValue::Null }
 
-    Digits { ('0'..='9').label("digit").rep() }
+    Digits "digit" { ('0'..='9').rep() }
 
     Float "float" -> JSONValue, ParseFloatError {
         @s=("-".opt(), Digits, (".", Digits).opt()).slice() => Ok(JSONValue::Float(s.parse()?))
@@ -58,12 +58,12 @@ parsers! {
     Comma { ",".pad() }
 
     List "list" -> JSONValue {
-        @l=Value.delim_by_opt(Comma).collect().pad().wrapped("[", "]") => JSONValue::List(l)
+        @l=Value.delim_by_opt(Comma).collect().pad().wrap("[", "]") => JSONValue::List(l)
     }
 
     MapEntry -> (String, JSONValue) { Str, ":".pad(), Value }
     Map -> JSONValue {
-        @m=MapEntry.delim_by_opt(Comma).collect().pad().wrapped("{", "}") => JSONValue::Map(m)
+        @m=MapEntry.delim_by_opt(Comma).collect().pad().wrap("{", "}") => JSONValue::Map(m)
     }
 
     pub Value "value" -> JSONValue {

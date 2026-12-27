@@ -42,7 +42,7 @@ parsers! {
 
     Neg -> f64 { "-", Sep, @t=Term => -t }
 
-    Term -> f64 { Neg; Float; Expr.pad().wrapped("(", ")") }
+    Term -> f64 { Neg; Float; Expr.pad().wrap("(", ")") }
 
     pub Expr -> f64 { Add }
 }
