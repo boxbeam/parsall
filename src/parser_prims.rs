@@ -263,7 +263,6 @@ where
 }
 
 pub fn char_filter<'a, C>(
-    error_name: &'static str,
     filter: impl Fn(char) -> bool,
 ) -> impl Parser<'a, C, Output = char, Kind = Keep>
 where
@@ -276,7 +275,7 @@ where
         {
             Some((c.len_utf8(), c))
         } else {
-            errs.error(ParseError::ExpectedToken(error_name), input.cur..input.cur);
+            errs.error(ParseError::UnexpectedToken, input.cur..input.cur);
             None
         }
     })
@@ -335,10 +334,11 @@ where
         errs: &mut ErrorStack,
         ctx: &<C as Format>::Context,
     ) -> ParserResult<Self::Output> {
-        char_filter::<C>("whitespace", |c: char| c.is_whitespace())
+        char_filter::<C>(|c: char| c.is_whitespace())
             .rep()
             .opt()
             .drop()
+            .silent()
             .parse(input, errs, ctx)
     }
 }
