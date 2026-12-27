@@ -88,22 +88,7 @@ where
         let result = p.try_match_full(&line);
         match result {
             Ok(v) => println!("{v:?}"),
-            Err(errs) => {
-                println!();
-                let errs = pretty::pretty(errs, &line);
-                for err in errs.errors {
-                    let mut buffer = PrettyBuffer::default();
-                    let options = PrettyOptions::default();
-                    err.snippet.display(&mut buffer, &options);
-                    buffer.push(&err.error, false);
-                    buffer.format_span(0..err.error.len(), options.error_format);
-                    buffer.divider = ColorChar {
-                        format: Some(options.line_number_format),
-                        c: '|',
-                    };
-                    println!("{}", buffer.build());
-                }
-            }
+            Err(errs) => println!("\n{}", pretty::pretty(errs, &line)),
         }
 
         print!("\n> ");

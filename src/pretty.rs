@@ -91,6 +91,59 @@ impl Default for ColorChar {
     }
 }
 
+pub struct ColorString {
+    chars: Vec<ColorChar>,
+}
+
+impl Display for ColorString {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for c in &self.chars {
+            write!(f, "{c}")?;
+        }
+        Ok(())
+    }
+}
+
+impl ColorString {
+    fn new() -> Self {
+        Self { chars: vec![] }
+    }
+
+    fn from_str(s: &str) -> Self {
+        Self {
+            chars: s.chars().map(|c| ColorChar { c, format: None }).collect(),
+        }
+    }
+
+    fn formatted(s: &str, format: Formatting) -> Self {
+        Self {
+            chars: s
+                .chars()
+                .map(|c| ColorChar {
+                    c,
+                    format: Some(format),
+                })
+                .collect(),
+        }
+    }
+
+    fn push(&mut self, s: &str) {
+        self.chars
+            .extend(s.chars().map(|c| ColorChar { c, format: None }))
+    }
+
+    fn push_formatted(&mut self, s: &str, format: Formatting) {
+        self.chars.extend(s.chars().map(|c| ColorChar {
+            c,
+            format: Some(format),
+        }))
+    }
+
+    fn len(&self) -> usize {
+        self.chars.len()
+    }
+}
+
 #[derive(Default, Clone, Copy)]
 pub enum Style {
     #[default]
@@ -119,6 +172,7 @@ pub enum Color {
     Purple,
     Cyan,
     White,
+    Gray,
 }
 
 #[derive(Clone, Copy)]
@@ -133,18 +187,31 @@ impl Display for Formatting {
 #[derive(Clone)]
 pub struct PrettyOptions {
     pub error_format: Formatting,
-    pub line_number_format: Formatting,
+    pub column_format: Formatting,
+    pub sidebar_format: Formatting,
+    pub divider: char,
     pub underline: char,
     pub caret: char,
+}
+
+impl PrettyOptions {
+    fn divider(&self) -> ColorChar {
+        ColorChar {
+            format: Some(self.sidebar_format),
+            c: self.divider,
+        }
+    }
 }
 
 impl Default for PrettyOptions {
     fn default() -> Self {
         Self {
             error_format: Formatting(Style::Bold, Color::Red),
+            column_format: Formatting(Style::Regular, Color::Gray),
+            sidebar_format: Formatting(Style::Bold, Color::Blue),
+            divider: '|',
             underline: '_',
             caret: '^',
-            line_number_format: Formatting(Style::Bold, Color::Blue),
         }
     }
 }
@@ -160,98 +227,59 @@ impl Color {
             Color::Purple => "35m",
             Color::Cyan => "36m",
             Color::White => "37m",
+            Color::Gray => "90m",
         }
     }
 }
 
 pub struct Line {
-    prefix: Option<Vec<ColorChar>>,
-    line: Vec<ColorChar>,
-    separator: bool,
+    prefix: Option<ColorString>,
+    line: ColorString,
+    divider: Option<ColorChar>,
 }
 
 #[derive(Default)]
 pub struct PrettyBuffer {
-    pub divider: ColorChar,
     pub lines: Vec<Line>,
-    width: usize,
 }
 
 impl PrettyBuffer {
-    fn ensure_width(&mut self, min_width: usize) {
-        if self.width >= min_width {
-            return;
-        }
-        self.width = min_width;
-        for line in &mut self.lines {
-            while line.line.len() < min_width {
-                line.line.push(ColorChar::default());
-            }
-        }
-    }
-
     fn last(&self) -> usize {
         self.lines.len() - 1
     }
 
-    pub fn push(&mut self, line: &str, separator: bool) {
-        self.ensure_width(line.len());
-        let mut buffer = vec![ColorChar::default(); self.width];
-        for (src, dst) in line.chars().zip(buffer.iter_mut()) {
-            dst.c = src;
-        }
+    pub fn push(&mut self, line: ColorString, divider: Option<ColorChar>) {
         self.lines.push(Line {
-            line: buffer,
+            line,
             prefix: None,
-            separator,
+            divider,
         });
     }
 
-    pub fn format_span(&mut self, span: Range<usize>, format: Formatting) {
-        let i = self.last();
-        let line = &mut self.lines[i];
-        for i in span {
-            line.line[i].format.replace(format);
-        }
-    }
-
-    pub fn highlight(&mut self, span: Range<usize>, format: Formatting, fill: char, pointer: char) {
-        self.ensure_width(span.end + 1);
-        self.push("", false);
-        let last = self.last();
-        for i in span.start..span.end {
-            self.lines[last].line[i] = ColorChar {
-                format: Some(format),
-                c: fill,
-            };
-        }
-        self.lines[last].line[span.end] = ColorChar {
+    pub fn underline(
+        &mut self,
+        span: Range<usize>,
+        format: Formatting,
+        fill: char,
+        pointer: char,
+        divider: ColorChar,
+    ) {
+        let mut line = ColorString::new();
+        line.push(&" ".repeat(span.start));
+        line.push_formatted(&fill.to_string().repeat(span.end - span.start), format);
+        line.chars.push(ColorChar {
             format: Some(format),
             c: pointer,
-        };
+        });
+        self.push(line, Some(divider));
     }
 
-    pub fn fill_span(&mut self, span: Range<usize>, c: ColorChar) {
+    pub fn prefix(&mut self, pfx: ColorString) {
         let i = self.last();
-        let line = &mut self.lines[i];
-        for i in span {
-            line.line[i] = c;
-        }
+        self.lines[i].prefix = Some(pfx);
     }
 
-    pub fn prefix(&mut self, pfx: &str, format: Formatting) {
-        let i = self.last();
-        let mut prefix = vec![];
-        for c in pfx.chars() {
-            prefix.push(ColorChar {
-                format: Some(format),
-                c,
-            })
-        }
-        self.lines[i].prefix = Some(prefix);
-    }
-
-    pub fn build(self) -> String {
+    pub fn build(self) -> Result<String, std::fmt::Error> {
         let mut buffer = String::new();
         let longest_prefix = self
             .lines
@@ -265,27 +293,23 @@ impl PrettyBuffer {
                 let mut pad_len = longest_prefix + 1;
                 if let Some(prefix) = line.prefix {
                     pad_len -= prefix.len();
-                    for c in prefix {
-                        write!(buffer, "{c}").unwrap();
-                    }
+                    write!(buffer, "{prefix}")?;
                 }
                 for _ in 0..pad_len {
-                    write!(buffer, " ").unwrap();
+                    write!(buffer, " ")?;
                 }
 
-                if line.separator {
-                    write!(buffer, "{} ", self.divider).unwrap();
+                if let Some(divider) = line.divider {
+                    write!(buffer, "{} ", divider)?;
                 } else {
-                    write!(buffer, "  ").unwrap();
+                    write!(buffer, "  ")?;
                 }
             }
-            for c in line.line {
-                write!(buffer, "{c}").unwrap();
-            }
+            write!(buffer, "{}", line.line)?;
             lines.push(buffer);
             buffer = String::new();
         }
-        lines.join("\n")
+        Ok(lines.join("\n"))
     }
 }
 
@@ -346,6 +370,20 @@ pub struct RichErrors<'a> {
     pub errors: Vec<RichError<'a>>,
 }
 
+impl Display for RichErrors<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for (i, error) in self.errors.iter().enumerate() {
+            let mut buffer = PrettyBuffer::default();
+            error.display(&mut buffer, &PrettyOptions::default());
+            write!(f, "{}", buffer.build()?)?;
+            if i + 1 != self.errors.len() {
+                write!(f, "\n\n")?;
+            }
+        }
+        Ok(())
+    }
+}
+
 pub struct RichError<'a> {
     pub snippet: CodeSnippet<'a>,
     pub error: String,
@@ -364,22 +402,43 @@ pub struct CodeSnippet<'a> {
     file_name: Option<&'a OsStr>,
 }
 
+fn line_prefix(line: usize, col: usize, options: &PrettyOptions) -> ColorString {
+    let mut prefix = ColorString::new();
+    prefix.push_formatted(&line.to_string(), options.sidebar_format);
+    prefix.push_formatted(":", options.column_format);
+    prefix.push_formatted(&col.to_string(), options.column_format);
+    prefix
+}
+
 impl<'a> CodeSnippet<'a> {
     pub fn display(&self, buffer: &mut PrettyBuffer, options: &PrettyOptions) {
         if self.loc.start.line == self.loc.end.line {
-            buffer.push(grab_line(self.source, self.loc.start.byte), true);
-            buffer.prefix(&self.loc.start.line.to_string(), options.line_number_format);
+            buffer.push(
+                ColorString::from_str(grab_line(self.source, self.loc.start.byte)),
+                Some(options.divider()),
+            );
+            let prefix = line_prefix(self.loc.end.line, self.loc.end.col, options);
+            buffer.prefix(prefix);
             let range = self.loc.start.col_byte..self.loc.end.col_byte;
-            buffer.highlight(
+            buffer.underline(
                 range,
                 options.error_format,
                 options.underline,
                 options.caret,
+                options.divider(),
             );
         } else if self.loc.end.line > 0 && self.loc.start.line == self.loc.end.line - 1 {
             todo!("Multiline snippets")
         } else {
             todo!("Multiline snippets")
         }
+    }
+}
+
+impl<'a> RichError<'a> {
+    pub fn display(&self, buffer: &mut PrettyBuffer, options: &PrettyOptions) {
+        self.snippet.display(buffer, options);
+        let line = ColorString::formatted(&self.error, options.error_format);
+        buffer.push(line, Some(options.divider()));
     }
 }
