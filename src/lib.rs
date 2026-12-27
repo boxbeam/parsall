@@ -1,9 +1,6 @@
 use std::io::Write;
 
-use crate::{
-    format::{Format, Slice},
-    pretty::{ColorChar, PrettyBuffer, PrettyOptions},
-};
+use crate::format::{Format, Slice};
 
 pub mod chain;
 pub mod error;

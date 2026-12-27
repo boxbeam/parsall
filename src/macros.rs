@@ -67,9 +67,6 @@ macro_rules! err_type {
 
 #[macro_export]
 macro_rules! keep_type {
-    (()) => {
-        $crate::chain::Ignore
-    };
     () => {
         $crate::chain::Ignore
     };
@@ -146,34 +143,64 @@ macro_rules! parser2_inner {
     };
     (<$format:ty> $vis:vis $name:ident $($label:literal)? -> $ret:ty {
             $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
-        }) => {
-            #[allow(non_camel_case_types)]
-            #[derive(Clone, Copy, Default)]
-            $vis struct $name;
+    }) => {
+        #[allow(non_camel_case_types)]
+        #[derive(Clone, Copy, Default)]
+        $vis struct $name;
 
-            impl<'source> $crate::Parser<'source, $format> for $name {
-                type Output = $crate::ret_type!($ret);
-                type Kind = $crate::keep_type!($ret);
+        impl<'source> $crate::Parser<'source, $format> for $name {
+            type Output = $crate::ret_type!($ret);
+            type Kind = $crate::keep_type!($ret);
 
-                fn parse(
-                    &mut self,
-                    input: $crate::Input<'source, <$format as $crate::format::Format>::Input>,
-                    errs: &mut $crate::error::ErrorStack,
-                    ctx: &<$format as $crate::format::Format>::Context,
-                ) -> $crate::ParserResult<Self::Output> {
-                    let mut __parser = $crate::or!(
-                        $(
-                            $crate::parser_arm!(
-                                |
-                                $( $( @ $var_name = )? $pat ),+ $(=> $eval)?
-                            )
-                        ),*
-                    );
-                    let mut __parser = $crate::label_parser!(__parser, $($label)?);
-                    $crate::Parser::<$format>::parse(&mut __parser, input, errs, ctx)
-                }
+            fn parse(
+                &mut self,
+                input: $crate::Input<'source, <$format as $crate::format::Format>::Input>,
+                errs: &mut $crate::error::ErrorStack,
+                ctx: &<$format as $crate::format::Format>::Context,
+            ) -> $crate::ParserResult<Self::Output> {
+                let mut __parser = $crate::or!(
+                    $(
+                        $crate::parser_arm!(
+                            |
+                            $( $( @ $var_name = )? $pat ),+ $(=> $eval)?
+                        )
+                    ),*
+                );
+                let mut __parser = $crate::label_parser!(__parser, $($label)?);
+                $crate::Parser::<$format>::parse(&mut __parser, input, errs, ctx)
             }
         }
+    };
+    (<$format:ty> $vis:vis $name:ident $($label:literal)? -> #IGNORE {
+        $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
+    }) => {
+        #[allow(non_camel_case_types)]
+        #[derive(Clone, Copy, Default)]
+        $vis struct $name;
+
+        impl<'source> $crate::Parser<'source, $format> for $name {
+            type Output = ();
+            type Kind = $crate::chain::Ignore;
+
+            fn parse(
+                &mut self,
+                input: $crate::Input<'source, <$format as $crate::format::Format>::Input>,
+                errs: &mut $crate::error::ErrorStack,
+                ctx: &<$format as $crate::format::Format>::Context,
+            ) -> $crate::ParserResult<Self::Output> {
+                let mut __parser = $crate::or!(
+                    $(
+                        $crate::parser_arm!(
+                            |
+                            $( $( @ $var_name = )? $pat ),+ $(=> $eval)?
+                        )
+                    ),*
+                );
+                let mut __parser = $crate::label_parser!(__parser, $($label)?);
+                $crate::Parser::<$format>::parse(&mut __parser, input, errs, ctx)
+            }
+        }
+    }
 }
 
 #[macro_export]
@@ -188,7 +215,7 @@ macro_rules! parser {
     ($(#[format( $format:ty )])? $vis:vis $name:ident $($label:literal)? {
         $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
     }) => {
-        $crate::parser2_inner!(<$crate::format!($($format)?)> $vis $name $($label)? -> () {
+        $crate::parser2_inner!(<$crate::format!($($format)?)> $vis $name $($label)? -> #IGNORE {
             $( $( $(@ $var_name =)? $pat ),+ $(=> $eval)? );*
         });
     };
