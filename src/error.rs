@@ -168,8 +168,8 @@ impl ErrorStack {
         })
     }
 
-    pub fn label(&mut self, start: usize, errs_start: usize, label: &'static str) {
-        if self.deepest == start {
+    pub fn label(&mut self, begin_cur: usize, errs_start: usize, label: &'static str) {
+        if self.deepest == begin_cur {
             let mut entries_len = self.entries.len();
             // Truncate operation starting from the back, so unsafe truncation logic is duplicated
             for entry in self.entries.iter().rev() {
@@ -184,7 +184,7 @@ impl ErrorStack {
             }
             self.entries.truncate(entries_len);
         }
-        self.error(ParseError::ExpectedToken(label), start..start);
+        self.error(ParseError::ExpectedToken(label), begin_cur..begin_cur);
     }
 }
 

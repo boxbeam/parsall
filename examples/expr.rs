@@ -33,11 +33,11 @@ parsers! {
     }
 
     Add -> f64 {
-        Mul.delim_by( (['+', '-'].peek(), Op).label("+-*/").pad() ).reduce(operate)
+        Mul.delim_by( (['+', '-'].peek(), Op).label("operator").pad() ).reduce(operate)
     }
 
     Mul -> f64 {
-        Term.delim_by( (['*', '/'].peek(), Op).label("+-*/").pad() ).reduce(operate)
+        Term.delim_by( (['*', '/'].peek(), Op).label("operator").pad() ).reduce(operate)
     }
 
     Neg -> f64 { "-", Sep, @t=Term => -t }

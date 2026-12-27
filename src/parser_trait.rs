@@ -116,10 +116,10 @@ where
         Self: Sized,
     {
         parser_fn(move |input, errs, ctx| {
-            let start = input.cur;
+            let begin_cur = input.cur;
             let errs_start = errs.total_pushed();
             let result = self.parse(input, errs, ctx);
-            errs.label(start, errs_start, label);
+            errs.label(begin_cur, errs_start, label);
             result
         })
     }

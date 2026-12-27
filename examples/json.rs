@@ -1,7 +1,4 @@
-use parsall::{
-    format::{Format, Whitespace},
-    *,
-};
+use parsall::*;
 use std::{
     collections::HashMap,
     num::{ParseFloatError, ParseIntError},
@@ -44,7 +41,7 @@ parsers! {
 
     Null -> JSONValue { "null" => JSONValue::Null }
 
-    Digits "digit" { ('0'..='9').rep() }
+    Digits "digit" { ('0'..='9').silent().rep() }
 
     Float "float" -> JSONValue, ParseFloatError {
         @s=("-".opt(), Digits, (".", Digits).opt()).slice() => Ok(JSONValue::Float(s.parse()?))
