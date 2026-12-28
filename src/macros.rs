@@ -1,6 +1,6 @@
 pub use {
-    crate::err_type, crate::keep_type, crate::map_or_try_map, crate::names_pattern,
-    crate::not_drop, crate::or, crate::p, crate::plookahead, crate::pmatch, crate::ret_type,
+    crate::err_type, crate::map_or_try_map, crate::names_pattern, crate::not_drop, crate::or,
+    crate::p, crate::plookahead, crate::pmatch, crate::ret_type,
 };
 
 #[macro_export]
@@ -66,16 +66,6 @@ macro_rules! err_type {
 }
 
 #[macro_export]
-macro_rules! keep_type {
-    () => {
-        $crate::chain::Ignore
-    };
-    ($ty:ty) => {
-        $crate::chain::Keep
-    };
-}
-
-#[macro_export]
 macro_rules! map_or_try_map {
     ($err_typ:ty | $parser:expr ; $names_pat:pat => $block:block) => {
         $parser.try_map::<_, _, $err_typ>(|$names_pat| $block)
@@ -120,7 +110,7 @@ macro_rules! parser2_inner {
 
         impl<'source> $crate::Parser<'source, $format> for $name {
             type Output = $crate::ret_type!($ret);
-            type Kind = $crate::keep_type!($ret);
+            type Kind = $crate::chain::Keep;
 
             fn parse(
                 &mut self,
@@ -150,7 +140,7 @@ macro_rules! parser2_inner {
 
         impl<'source> $crate::Parser<'source, $format> for $name {
             type Output = $crate::ret_type!($ret);
-            type Kind = $crate::keep_type!($ret);
+            type Kind = $crate::chain::Keep;
 
             fn parse(
                 &mut self,
