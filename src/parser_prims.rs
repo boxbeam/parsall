@@ -342,3 +342,20 @@ where
             .parse(input, errs, ctx)
     }
 }
+
+impl Sep {
+    #[inline(always)]
+    pub fn require<'a, C>(
+        self,
+    ) -> impl Parser<'a, C, Output = <Self as Parser<'a, C>>::Output, Kind = <Self as Parser<'a, C>>::Kind>
+    where
+        Self: Parser<'a, C>,
+        C: Format,
+    {
+        parser_fn(move |input, errs, ctx| {
+            self.label("whitespace")
+                .parse(input, errs, ctx)
+                .filter(|(len, _)| *len != 0)
+        })
+    }
+}
