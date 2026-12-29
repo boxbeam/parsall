@@ -175,6 +175,12 @@ where
     }
 
     #[inline(always)]
+    /// Repeats a pattern a certain number of times. This is greedy, in other
+    /// words, it repeats the pattern as many times as it can until it finds
+    /// something that can't match the pattern. It requires at least one match,
+    /// use `rep_opt()` for something that can have no matches. Use `rep_n(usize)`
+    /// if you need it to repeat a specific number of times. Collect the output
+    /// of this with `collect()` to turn it into a `Vec<>`.
     fn rep(self) -> Repeat<Self, C, RequireOne>
     where
         Self: Sized,
@@ -187,6 +193,8 @@ where
     }
 
     #[inline(always)]
+    /// Repeats a pattern, allowing no matches. Similar to `rep()`, except
+    /// no matches are allowed.
     fn rep_opt(self) -> Repeat<Self, C, Optional>
     where
         Self: Sized,
@@ -199,6 +207,8 @@ where
     }
 
     #[inline(always)]
+    /// Repeats a pattern a specified number of times. Similar to
+    /// `rep()`, but you can specify the number of times it repeats.
     fn rep_n(self, n: usize) -> Repeat<Self, C, usize>
     where
         Self: Sized,
@@ -211,6 +221,12 @@ where
     }
 
     #[inline(always)]
+    /// Allows matching a different parser. Take, for example,
+    /// ```
+    /// Rule { RandomParser.or(OtherParser) }
+    /// ```
+    /// This would match either `RandomRule` or `OtherRule`. I think
+    /// it's pretty self-descriptive.
     fn or<P>(mut self, mut other: P) -> impl Parser<'a, C, Output = Self::Output, Kind = Self::Kind>
     where
         Self: Sized,
@@ -223,6 +239,8 @@ where
     }
 
     #[inline(always)]
+    /// Applies a function to the output of a parser. Useful for converting
+    /// between types.
     fn map<F, V>(mut self, f: F) -> impl Parser<'a, C, Output = V, Kind = Keep>
     where
         Self: Sized,
@@ -255,6 +273,8 @@ where
     }
 
     #[inline(always)]
+    /// Marks a rule as optional. It's not required to be there,
+    /// and it returns an `Option<RuleReturnType>`.
     fn opt(
         mut self,
     ) -> impl Parser<
@@ -286,6 +306,11 @@ where
     }
 
     #[inline(always)]
+    /// Silences the output of a parser. Useful for situations like
+    /// ```
+    /// @var = (SomeParser, Sep.drop())
+    /// ```
+    /// `.drop()` is required on Sep, otherwise it'll return a tuple.
     fn drop(mut self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
     where
         Self: Sized,
@@ -305,6 +330,8 @@ where
     }
 
     #[inline(always)]
+    /// Discards the output of a parser and instead returns the text the parser
+    /// parsed as a `&str`.
     fn slice(self) -> impl Parser<'a, C, Output = &'a C::Input, Kind = Keep>
     where
         Self: Sized,
@@ -319,6 +346,8 @@ where
     }
 
     #[inline(always)]
+    /// Matches a list of items, deliminated by a deliminator. If you're unfamiliar,
+    /// a deliminator is something that seperates items of a list, such as a comma.
     fn delim_by<Delim>(self, delim: Delim) -> Delimited<Self, Delim, C, true>
     where
         Self: Sized,
@@ -331,6 +360,7 @@ where
     }
 
     #[inline(always)]
+    /// Similar to `delim_by(...)`, but allows no matches.
     fn delim_by_opt<Delim>(self, delim: Delim) -> Delimited<Self, Delim, C, false>
     where
         Self: Sized,
@@ -360,6 +390,14 @@ where
     }
 
     #[inline(always)]
+    /// Wraps a statement between two strings. Lemme explain
+    /// ```
+    /// Rule { "(", MyParser, ")" }
+    /// ```
+    /// would be equivelent to
+    /// ```
+    /// Rule { MyParser.wrap("(", ")") }
+    /// ```
     fn wrap(
         mut self,
         mut before: &'static str,

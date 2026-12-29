@@ -222,6 +222,7 @@ macro_rules! format {
 }
 
 #[macro_export]
+/// The main macro in which all parsers are declared.
 macro_rules! parsers {
     (
         $( #![format( $format:ty )] )?

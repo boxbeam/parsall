@@ -1,3 +1,8 @@
+//! parsall: the parser that parses all. it's a next-gen
+//! parsing library with familiar and powerful rust-like syntax,
+//! declarative macros for parser definitions, and user
+//! friendly error messages.
+
 use std::io::Write;
 
 use crate::format::{Format, Slice};

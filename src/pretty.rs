@@ -343,6 +343,9 @@ fn grab_line(s: &str, byte: usize) -> &str {
     &s[range]
 }
 
+/// Formats and prints errors to be readable and user friendly. Use this to print
+/// errors from parsall. It takes both the text that parsall attempted to parse
+/// and the errors.
 pub fn pretty(mut errs: Vec<(String, Range<usize>)>, source: &'_ str) -> RichErrors<'_> {
     MergeExpected.inspect(&mut errs);
     let mut rich = vec![];
