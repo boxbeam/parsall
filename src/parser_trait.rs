@@ -427,6 +427,9 @@ where
     }
 
     #[inline(always)]
+    /// Asserts that a pattern is not present. Useful to end a pattern
+    /// when something is hit. This is a lookahead function. In other
+    /// words, it doesn't advance the parser forward.
     fn not(mut self) -> impl Parser<'a, C, Output = (), Kind = Ignore>
     where
         Self: Sized,
@@ -449,6 +452,8 @@ where
     }
 
     #[inline(always)]
+    /// Allows any number of `Sep` (tabs, spaces, etc.) in front of and behind the
+    /// pattern.
     fn pad(mut self) -> impl Parser<'a, C, Output = Self::Output, Kind = Self::Kind>
     where
         Self: Sized,
