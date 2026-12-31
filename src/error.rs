@@ -5,6 +5,8 @@ use std::{
     ops::{Range, RangeInclusive},
 };
 
+/// When displayed, shows `"Expected "` prior to the wrapped value,
+/// causing it to be included in the merged error message for expected syntax.
 pub struct Expected<T>(pub T);
 
 impl<T> Display for Expected<T>
@@ -84,6 +86,7 @@ where
         drop: |p| unsafe { drop((p as *mut E).read_unaligned()) },
     }
 }
+
 impl ErrorStack {
     pub fn new() -> Self {
         Self {
@@ -95,6 +98,10 @@ impl ErrorStack {
         }
     }
 
+    /// Emit an error at the given input location.
+    /// If the error occurred deeper into the parsing operation than existing errors, it will replace them.
+    /// If the error occurred at the same depth as the existing errors, it will be added to them.
+    /// If the error occurred before the existing errors, it will be discarded.
     pub fn error<E: Display + 'static>(&mut self, err: E, loc: Range<usize>) {
         match loc.end.cmp(&self.deepest) {
             Ordering::Less => (),
@@ -126,28 +133,34 @@ impl ErrorStack {
         self.total_pushed += 1;
     }
 
+    /// Fetches the display value for an error stored at a given index.
     pub fn get(&self, i: usize) -> Option<(String, Range<usize>)> {
         let entry = self.entries.get(i)?;
         let ptr = unsafe { self.alloc.as_ptr().offset(entry.offset as isize) } as *mut ();
         Some(unsafe { ((entry.vtable.display)(ptr), entry.loc.clone()) })
     }
 
+    /// Gets the total number of errors which have ever been pushed onto the stack. Truncating does not reduce this count.
     pub fn total_pushed(&self) -> usize {
         self.total_pushed
     }
 
+    /// Returns the cursor position of the deepest error encountered so far.
     pub fn current_deepest(&self) -> usize {
         self.deepest
     }
 
+    /// Sets the deepest error position, allowing overriding of error prioritization behavior.
     pub fn set_deepest(&mut self, deepest: usize) {
         self.deepest = deepest;
     }
 
+    /// Returns the number of errors currently on the stack.
     pub fn len(&self) -> usize {
         self.entries.len()
     }
 
+    /// Removes all errors after the given index.
     pub fn truncate(&mut self, i: usize) {
         if i >= self.len() {
             return;
@@ -159,6 +172,7 @@ impl ErrorStack {
         }
     }
 
+    /// Returns an iterator over the stringified error values and positions in the stack.
     pub fn iter(&self) -> impl Iterator<Item = (String, Range<usize>)> {
         let mut i = 0;
         std::iter::from_fn(move || {
@@ -168,6 +182,8 @@ impl ErrorStack {
         })
     }
 
+    /// Applies a label to existing errors at this position, replacing any which have been generated
+    /// at the exact position parsing began.
     pub fn label(&mut self, begin_cur: usize, errs_start: usize, label: &'static str) {
         if self.deepest == begin_cur {
             let mut entries_len = self.entries.len();

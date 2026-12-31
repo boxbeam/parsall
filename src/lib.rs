@@ -16,8 +16,11 @@ pub use crate::{error::ParseError, parser_prims::*, parser_trait::*};
 
 pub type ParserResult<T> = Option<(usize, T)>;
 
+/// A parsing input.
 pub struct Input<'a, T: ?Sized> {
+    /// A slice of the entire input.
     pub src: &'a T,
+    /// A cursor to the current index in the input. For `str` and `[u8]`, represents a byte index.
     pub cur: usize,
 }
 
@@ -70,6 +73,7 @@ where
     }
 }
 
+/// Runs a basic REPL for parsers.
 pub fn repl<O, C, P>(mut p: P) -> !
 where
     P: Sized + for<'a> Parser<'a, C, Output = O>,

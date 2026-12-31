@@ -398,8 +398,9 @@ where
 
 impl<'a, Elem, Delim, C> Delimited<Elem, Delim, C, true>
 where
-    Elem: Parser<'a>,
-    Delim: Parser<'a>,
+    Elem: Parser<'a, C>,
+    Delim: Parser<'a, C>,
+    C: Format,
 {
     pub fn opt(self) -> Delimited<Elem, Delim, C, false> {
         Delimited {
@@ -409,7 +410,7 @@ where
         }
     }
 
-    pub fn reduce<F>(mut self, mut f: F) -> impl Parser<'a, Output = Elem::Output, Kind = Keep>
+    pub fn reduce<F>(mut self, mut f: F) -> impl Parser<'a, C, Output = Elem::Output, Kind = Keep>
     where
         F: FnMut(Elem::Output, Delim::Output, Elem::Output) -> Elem::Output,
     {
@@ -428,7 +429,11 @@ where
         })
     }
 
-    pub fn fold<T, I, F>(mut self, init: I, mut func: F) -> impl Parser<'a, Output = T, Kind = Keep>
+    pub fn fold<T, I, F>(
+        mut self,
+        init: I,
+        mut func: F,
+    ) -> impl Parser<'a, C, Output = T, Kind = Keep>
     where
         I: Fn(Elem::Output) -> T,
         F: FnMut(T, Delim::Output, Elem::Output) -> T,

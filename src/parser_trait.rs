@@ -9,11 +9,12 @@ use crate::{
     Format, Input, ParseError, ParserResult, Slice,
     chain::{Ignore, Keep, OptionalOutput, OutputMode},
     error::ErrorStack,
-    format::{Text, Whitespace},
+    format::Whitespace,
     parser_prims::Then,
     repeating::{Delimited, Optional, Repeat, RequireOne},
 };
 
+/// Creates a parser from a closure whose signature matches `Parser::parse`
 pub fn parser_fn<'a, F, C, T, K>(f: F) -> impl Parser<'a, C, Output = T, Kind = K>
 where
     F: FnMut(Input<'a, C::Input>, &mut ErrorStack, &C::Context) -> ParserResult<T>,
@@ -52,7 +53,7 @@ where
     }
 }
 
-pub trait Parser<'a, C = Text>
+pub trait Parser<'a, C>
 where
     C: Format,
 {

@@ -3,6 +3,7 @@ pub use {
     crate::p, crate::plookahead, crate::pmatch, crate::ret_type,
 };
 
+/// Used to create parsing branches. Equivalent to a chain of `.or` calls on parsers.
 #[macro_export]
 macro_rules! or {
     () => {""};
@@ -13,6 +14,7 @@ macro_rules! or {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! p {
     () => {""};
     ($val:expr) => {
@@ -22,6 +24,7 @@ macro_rules! p {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! not_drop {
     ($parser:expr) => {
         $parser.drop()
@@ -32,6 +35,7 @@ macro_rules! not_drop {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! names_pattern {
     ($name:ident $(,)?) => {
         $name
@@ -46,6 +50,7 @@ macro_rules! names_pattern {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! ret_type {
     ($ty:ty) => {
         $ty
@@ -56,6 +61,7 @@ macro_rules! ret_type {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! err_type {
     ($ty:ty) => {
         $ty
@@ -66,6 +72,7 @@ macro_rules! err_type {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! map_or_try_map {
     ($err_typ:ty | $parser:expr ; $names_pat:pat => $block:block) => {
         $parser.try_map::<_, _, $err_typ>(|$names_pat| $block)
@@ -76,6 +83,7 @@ macro_rules! map_or_try_map {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! label_parser {
     ($p:expr,) => {
         $p
@@ -86,6 +94,7 @@ macro_rules! label_parser {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! parser_arm {
     ( $($err_ret:ty)? |  $($(@ $var_name:ident =)? $pat:expr),+ => $eval:expr ) => {
         $crate::map_or_try_map!(
@@ -100,6 +109,7 @@ macro_rules! parser_arm {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! parser2_inner {
     (<$format:ty> $vis:vis $name:ident $($label:literal)? -> $ret:ty , $err_ret:ty {
         $( $($(@ $var_name:ident =)? $pat:expr),+ $(=> $eval:expr)? );* $(;)?
@@ -212,6 +222,7 @@ macro_rules! parser {
 }
 
 #[macro_export]
+#[doc(hidden)]
 macro_rules! format {
     () => {
         $crate::format::Text
