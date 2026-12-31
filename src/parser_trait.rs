@@ -53,6 +53,12 @@ where
     }
 }
 
+#[derive(Debug)]
+pub struct Spanned<T> {
+    pub value: T,
+    pub span: Range<usize>,
+}
+
 pub trait Parser<'a, C>
 where
     C: Format,
@@ -316,6 +322,24 @@ where
             let (len, _) = dropped.parse(input, errs, ctx)?;
             let slice = input.src.slice_from(input.cur).slice_to(len);
             Some((len, slice))
+        })
+    }
+
+    #[inline(always)]
+    fn spanned(mut self) -> impl Parser<'a, C, Output = Spanned<Self::Output>, Kind = Keep>
+    where
+        Self: Sized,
+    {
+        parser_fn(move |input, errs, ctx| {
+            let start = input.cur;
+            let (len, value) = self.parse(input, errs, ctx)?;
+            Some((
+                len,
+                Spanned {
+                    value,
+                    span: start..start + len,
+                },
+            ))
         })
     }
 
