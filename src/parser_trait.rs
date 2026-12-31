@@ -1,7 +1,7 @@
 use std::{
     fmt::{Debug, Display},
     marker::PhantomData,
-    ops::Range,
+    ops::{Bound, Range, RangeBounds, RangeInclusive},
     panic::Location,
 };
 
@@ -208,6 +208,29 @@ where
             parser: self,
             phantom: PhantomData,
             bound: n,
+        }
+    }
+
+    #[inline(always)]
+    fn rep_range<R: RangeBounds<usize>>(self, range: R) -> Repeat<Self, C, RangeInclusive<usize>>
+    where
+        Self: Sized,
+    {
+        let min = match range.start_bound() {
+            Bound::Unbounded => 0,
+            Bound::Included(min) => *min,
+            Bound::Excluded(min_excl) => min_excl + 1,
+        };
+        let max = match range.end_bound() {
+            Bound::Unbounded => usize::MAX,
+            Bound::Included(max) => *max,
+            Bound::Excluded(max_excl) => max_excl.saturating_sub(1),
+        };
+
+        Repeat {
+            parser: self,
+            phantom: PhantomData,
+            bound: min..=max,
         }
     }
 
