@@ -1,6 +1,7 @@
 use std::{
     fmt::{Display, Write},
     marker::PhantomData,
+    ops::RangeInclusive,
 };
 
 use crate::{
@@ -59,6 +60,20 @@ impl RepeatBound for Optional {
 
     fn required(&self) -> bool {
         false
+    }
+}
+
+impl RepeatBound for RangeInclusive<usize> {
+    fn required(&self) -> bool {
+        *self.start() > 0
+    }
+
+    fn min(&self) -> usize {
+        *self.start()
+    }
+
+    fn max(&self) -> usize {
+        *self.end()
     }
 }
 
