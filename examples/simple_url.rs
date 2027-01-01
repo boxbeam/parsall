@@ -1,49 +1,13 @@
 // This example implements a *simplified* URL grammar for illustration purposes!
 // It's not suited for production use.
 
-use std::{
-    io::Write,
-    ops::{Range, RangeTo},
-};
+use std::ops::{Range, RangeTo};
 
-use parsall::{Parser, char_filter, parsers, pretty};
+use parsall::{chain::Keep, pretty::*, *};
 
 struct Url {
     str: String,
     ranges: UrlRanges,
-}
-
-impl Url {
-    fn from_str(s: &str) -> Result<Self, Vec<(String, Range<usize>)>> {
-        let ranges = UrlParser.try_match_full(s)?;
-        Ok(Self {
-            str: s.to_owned(),
-            ranges,
-        })
-    }
-
-    fn scheme(&self) -> &str {
-        unsafe { str::from_utf8_unchecked(&self.str.as_bytes()[self.ranges.scheme]) }
-    }
-
-    fn authority(&self) -> Option<&str> {
-        let range = self.ranges.authority.clone()?;
-        Some(unsafe { str::from_utf8_unchecked(&self.str.as_bytes()[range]) })
-    }
-
-    fn path(&self) -> &str {
-        unsafe { str::from_utf8_unchecked(&self.str.as_bytes()[self.ranges.path.clone()]) }
-    }
-
-    fn query(&self) -> Option<&str> {
-        let range = self.ranges.query.clone()?;
-        Some(unsafe { str::from_utf8_unchecked(&self.str.as_bytes()[range]) })
-    }
-
-    fn fragment(&self) -> Option<&str> {
-        let range = self.ranges.fragment.clone()?;
-        Some(unsafe { str::from_utf8_unchecked(&self.str.as_bytes()[range]) })
-    }
 }
 
 struct UrlRanges {
@@ -55,11 +19,22 @@ struct UrlRanges {
 }
 
 parsers! {
-    pub(crate) UrlParser -> UrlRanges {
+    Ranges -> UrlRanges {
         @scheme=Scheme, ':', @hier_part=HierPart, @query=('?', QueryOrFragment).opt(), @fragment=('#', QueryOrFragment).opt() =>{
             let (authority, path) = hier_part;
             UrlRanges { scheme: ..scheme.end, authority, path, query, fragment }
         }
+    }
+
+    UrlParser -> Url {
+        parser_fn::<_, _, _, Keep>(|input, errs, ctx| {
+            let (len, ranges) = Ranges.parse(input, errs, ctx)?;
+            let url = Url {
+                str: input.slice()[..len].to_string(),
+                ranges
+            };
+            Some((len, url))
+        })
     }
 
     HierPart -> (Option<Range<usize>>, Range<usize>) {
@@ -72,14 +47,14 @@ parsers! {
         (
             char_filter(|c| c.is_ascii_alphabetic()),
             char_filter(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)).rep_opt()
-        ).spanned().map(|s| s.span);
+        ).span().map(|s| s.span);
     }
 
     Authority -> Range<usize> {
         char_filter(|c| {
             c.is_ascii_alphanumeric()
                 || "-._~!$&'()*+,;=".contains(c)
-        }).rep_opt().spanned().map(|s| s.span);
+        }).rep_opt().span().map(|s| s.span);
     }
 
     Segment {
@@ -90,52 +65,45 @@ parsers! {
     }
 
     PathAbsolute -> Range<usize> {
-        ('/', Segment.opt()).rep_opt().spanned().map(|s| s.span);
+        ('/', Segment.opt()).rep_opt().span().map(|s| s.span);
     }
 
     PathRelative -> Range<usize> {
-        (Segment, ('/', Segment.opt()).rep_opt()).spanned().map(|s| s.span);
+        (Segment, ('/', Segment.opt()).rep_opt()).span().map(|s| s.span);
     }
 
     QueryOrFragment -> Range<usize> {
         char_filter(|c| {
             c.is_ascii_alphanumeric()
                 || "-._~/?=".contains(c)
-        }).rep_opt().spanned().map(|s| s.span);
+        }).rep_opt().span().map(|s| s.span);
+    }
+}
+
+impl std::fmt::Debug for Url {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let mut s = ColorString::from_str(&self.str);
+        s.format_span(
+            self.ranges.scheme.clone(),
+            Formatting(Style::Bold, Color::Red),
+        );
+        if let Some(authority) = &self.ranges.authority {
+            s.format_span(authority.clone(), Formatting(Style::Bold, Color::Green));
+        }
+        s.format_span(
+            self.ranges.path.clone(),
+            Formatting(Style::Bold, Color::Cyan),
+        );
+        if let Some(query) = &self.ranges.query {
+            s.format_span(query.clone(), Formatting(Style::Bold, Color::Purple));
+        }
+        if let Some(fragment) = &self.ranges.fragment {
+            s.format_span(fragment.clone(), Formatting(Style::Bold, Color::Blue));
+        }
+        write!(f, "{s}")
     }
 }
 
 fn main() {
-    print!("> ");
-    std::io::stdout().flush().unwrap();
-    for line in std::io::stdin().lines() {
-        let line = line.unwrap();
-        println!();
-
-        let result = Url::from_str(&line);
-
-        match result {
-            Err(errs) => println!("{}", pretty::pretty(errs, &line)),
-            Ok(url) => {
-                print!("\x1b[1;31m{}", url.scheme());
-                print!("\x1b[0;37m:");
-                if let Some(authority) = url.authority() {
-                    print!("//\x1b[1;32m{authority}");
-                }
-                print!("\x1b[1;36m{}", url.path());
-                if let Some(query) = url.query() {
-                    print!("\x1b[0;37m?\x1b[1;35m{query}");
-                }
-                if let Some(fragment) = url.fragment() {
-                    print!("\x1b[0;37m?\x1b[1;34m{fragment}");
-                }
-
-                print!("\x1b[0m");
-            }
-        }
-
-        print!("\n> ");
-        std::io::stdout().flush().unwrap();
-    }
-    std::process::exit(0);
+    repl(UrlParser);
 }

@@ -326,7 +326,7 @@ where
     }
 
     #[inline(always)]
-    fn spanned(mut self) -> impl Parser<'a, C, Output = Spanned<Self::Output>, Kind = Keep>
+    fn span(mut self) -> impl Parser<'a, C, Output = Spanned<Self::Output>, Kind = Keep>
     where
         Self: Sized,
     {

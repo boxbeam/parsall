@@ -3,7 +3,8 @@ use std::{
     ffi::{OsStr, OsString},
     fmt::{Display, Write},
     hash::Hash,
-    ops::Range,
+    ops::{Range, RangeBounds},
+    slice::SliceIndex,
 };
 
 pub trait ErrorInspector {
@@ -105,17 +106,17 @@ impl Display for ColorString {
 }
 
 impl ColorString {
-    fn new() -> Self {
+    pub fn new() -> Self {
         Self { chars: vec![] }
     }
 
-    fn from_str(s: &str) -> Self {
+    pub fn from_str(s: &str) -> Self {
         Self {
             chars: s.chars().map(|c| ColorChar { c, format: None }).collect(),
         }
     }
 
-    fn formatted(s: &str, format: Formatting) -> Self {
+    pub fn formatted(s: &str, format: Formatting) -> Self {
         Self {
             chars: s
                 .chars()
@@ -127,19 +128,35 @@ impl ColorString {
         }
     }
 
-    fn push(&mut self, s: &str) {
+    pub fn format_span(&mut self, range: impl RangeBounds<usize>, format: Formatting) {
+        let start = match range.start_bound() {
+            std::ops::Bound::Included(s) => *s,
+            std::ops::Bound::Excluded(s) => s + 1,
+            std::ops::Bound::Unbounded => 0,
+        };
+        let end = match range.end_bound() {
+            std::ops::Bound::Included(s) => s + 1,
+            std::ops::Bound::Excluded(s) => *s,
+            std::ops::Bound::Unbounded => self.len(),
+        };
+        for c in &mut self.chars[start..end] {
+            c.format = Some(format);
+        }
+    }
+
+    pub fn push(&mut self, s: &str) {
         self.chars
             .extend(s.chars().map(|c| ColorChar { c, format: None }))
     }
 
-    fn push_formatted(&mut self, s: &str, format: Formatting) {
+    pub fn push_formatted(&mut self, s: &str, format: Formatting) {
         self.chars.extend(s.chars().map(|c| ColorChar {
             c,
             format: Some(format),
         }))
     }
 
-    fn len(&self) -> usize {
+    pub fn len(&self) -> usize {
         self.chars.len()
     }
 }
@@ -176,7 +193,7 @@ pub enum Color {
 }
 
 #[derive(Clone, Copy)]
-pub struct Formatting(Style, Color);
+pub struct Formatting(pub Style, pub Color);
 
 impl Display for Formatting {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
