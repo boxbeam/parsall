@@ -349,7 +349,35 @@ where
     }
 
     #[inline(always)]
-    fn span(mut self) -> impl Parser<'a, C, Output = Spanned<Self::Output>, Kind = Keep>
+    fn with_slice(
+        mut self,
+    ) -> impl Parser<'a, C, Output = (&'a C::Input, Self::Output), Kind = Keep>
+    where
+        Self: Sized,
+        C::Input: Slice + 'a,
+    {
+        parser_fn(move |input, errs, ctx| {
+            let (len, v) = self.parse(input, errs, ctx)?;
+            let slice = input.src.slice_from(input.cur).slice_to(len);
+            let tup = (slice, v);
+            Some((len, tup))
+        })
+    }
+
+    #[inline(always)]
+    fn span(mut self) -> impl Parser<'a, C, Output = Range<usize>, Kind = Keep>
+    where
+        Self: Sized,
+    {
+        parser_fn(move |input, errs, ctx| {
+            let start = input.cur;
+            let (len, _) = self.parse(input, errs, ctx)?;
+            Some((len, start..start + len))
+        })
+    }
+
+    #[inline(always)]
+    fn with_span(mut self) -> impl Parser<'a, C, Output = Spanned<Self::Output>, Kind = Keep>
     where
         Self: Sized,
     {

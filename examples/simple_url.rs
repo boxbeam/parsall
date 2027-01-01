@@ -47,14 +47,14 @@ parsers! {
         (
             char_filter(|c| c.is_ascii_alphabetic()),
             char_filter(|c| c.is_ascii_alphanumeric() || "+-.".contains(c)).rep_opt()
-        ).span().map(|s| s.span);
+        ).span();
     }
 
     Authority -> Range<usize> {
         char_filter(|c| {
             c.is_ascii_alphanumeric()
                 || "-._~!$&'()*+,;=".contains(c)
-        }).rep_opt().span().map(|s| s.span);
+        }).rep_opt().span();
     }
 
     Segment {
@@ -65,18 +65,18 @@ parsers! {
     }
 
     PathAbsolute -> Range<usize> {
-        ('/', Segment.opt()).rep_opt().span().map(|s| s.span);
+        ('/', Segment.opt()).rep_opt().span();
     }
 
     PathRelative -> Range<usize> {
-        (Segment, ('/', Segment.opt()).rep_opt()).span().map(|s| s.span);
+        (Segment, ('/', Segment.opt()).rep_opt()).span();
     }
 
     QueryOrFragment -> Range<usize> {
         char_filter(|c| {
             c.is_ascii_alphanumeric()
                 || "-._~/?=".contains(c)
-        }).rep_opt().span().map(|s| s.span);
+        }).rep_opt().span();
     }
 }
 
