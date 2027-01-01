@@ -421,18 +421,41 @@ fn line_prefix(line: usize, col: usize, options: &PrettyOptions) -> ColorString 
     prefix
 }
 
-fn show_line() {}
+/// Rebuild a line to convert tabs into four spaces, and adjust character indices within the line accordingly
+fn rebuild_line(line: &str, start_col: &mut usize, end_col: &mut usize) -> String {
+    let mut rebuilt_line = String::new();
+    let mut byte = 0;
+    for c in line.chars() {
+        if c == '\t' {
+            rebuilt_line.push_str("    ");
+            if *start_col >= byte {
+                *start_col += 3;
+            }
+            if *end_col >= byte {
+                *end_col += 3;
+            }
+            byte += 3;
+        } else {
+            rebuilt_line.push(c);
+        }
+        byte += c.len_utf8();
+    }
+    rebuilt_line
+}
 
 impl<'a> CodeSnippet<'a> {
     pub fn display(&self, buffer: &mut PrettyBuffer, options: &PrettyOptions) {
         if self.loc.start.line == self.loc.end.line {
-            buffer.push(
-                ColorString::from_str(grab_line(self.source, self.loc.start.byte)),
-                Some(options.divider),
-            );
+            let mut start_col = self.loc.start.col_byte;
+            let mut end_col = self.loc.end.col_byte;
+
+            let line = grab_line(self.source, self.loc.start.byte);
+            let rebuilt_line = rebuild_line(line, &mut start_col, &mut end_col);
+
+            buffer.push(ColorString::from_str(&rebuilt_line), Some(options.divider));
             let prefix = line_prefix(self.loc.end.line, self.loc.end.col, options);
             buffer.prefix(prefix);
-            let range = self.loc.start.col_byte..self.loc.end.col_byte;
+            let range = start_col..end_col;
             buffer.underline(
                 range,
                 options.error_format,
