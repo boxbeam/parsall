@@ -75,7 +75,6 @@ where
 }
 
 /// Runs a basic REPL for parsers.
-#[cfg(feature = "pretty")]
 pub fn repl<O, C, P>(mut p: P) -> !
 where
     P: Sized + for<'a> Parser<'a, C, Output = O>,
@@ -84,18 +83,40 @@ where
     C: Format<Input = str>,
     C::Context: Default,
 {
-    print!("> ");
-    std::io::stdout().flush().unwrap();
-    for line in std::io::stdin().lines() {
-        let line = line.unwrap();
-        let result = p.try_match_full(&line);
-        match result {
-            Ok(v) => println!("\n{v:?}"),
-            Err(errs) => println!("\n{}", pretty::pretty(errs, &line)),
-        }
+    #[cfg(feature = "miniline")]
+    {
+        use miniline::{config::Configurer, error::ReadlineError};
 
-        print!("\n> ");
-        std::io::stdout().flush().unwrap();
+        let mut editor = miniline::DefaultEditor::new().expect("Could not construct REPL");
+        editor.config_mut().set_auto_add_history(true);
+        loop {
+            let line = match editor.readline("> ") {
+                Ok(l) => l,
+                Err(ReadlineError::Interrupted | ReadlineError::Eof) => std::process::exit(0),
+                Err(e) => panic!("{e}"),
+            };
+            let result = p.try_match_full(&line);
+            match result {
+                Ok(v) => println!("\n{v:?}\n"),
+                Err(errs) => println!("\n{}\n", pretty::pretty(errs, &line)),
+            }
+        }
     }
-    std::process::exit(0);
+    #[cfg(not(feature = "miniline"))]
+    {
+        print!("> ");
+        std::io::stdout().flush().unwrap();
+        for line in std::io::stdin().lines() {
+            let line = line.unwrap();
+            let result = p.try_match_full(&line);
+            match result {
+                Ok(v) => println!("\n{v:?}\n"),
+                Err(errs) => println!("\n{}\n", pretty::pretty(errs, &line)),
+            }
+
+            print!("\n> ");
+            std::io::stdout().flush().unwrap();
+        }
+        std::process::exit(0);
+    }
 }

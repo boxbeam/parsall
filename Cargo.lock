@@ -3,9 +3,16 @@
 version = 4
 
 [[package]]
+name = "miniline"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9f0d1afef188373ea79a5f69d4e92126032157ead81a3e7d1da53607ace1e9be"
+
+[[package]]
 name = "parsall"
 version = "0.1.0"
 dependencies = [
+ "miniline",
  "unicode-width",
 ]
 

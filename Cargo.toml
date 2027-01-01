@@ -4,8 +4,10 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
-default = ["pretty"]
+default = ["pretty", "miniline"]
 pretty = ["dep:unicode-width"]
+miniline = ["pretty", "dep:miniline"]
 
 [dependencies]
+miniline = {version = "0.1.0", optional = true}
 unicode-width = {version = "0.2.3", optional = true}
