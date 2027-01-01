@@ -7,6 +7,8 @@ use std::{
     slice::SliceIndex,
 };
 
+use unicode_width::UnicodeWidthStr;
+
 pub trait ErrorInspector {
     fn inspect(&mut self, errors: &mut Vec<(String, Range<usize>)>);
 }
@@ -422,7 +424,7 @@ fn line_prefix(line: usize, col: usize, options: &PrettyOptions) -> ColorString 
 }
 
 /// Rebuild a line to convert tabs into four spaces, and adjust character indices within the line accordingly
-fn rebuild_line(line: &str, start_col: &mut usize, end_col: &mut usize) -> String {
+fn replace_tabs(line: &str, start_col: &mut usize, end_col: &mut usize) -> String {
     let mut rebuilt_line = String::new();
     let mut byte = 0;
     for c in line.chars() {
@@ -450,7 +452,10 @@ impl<'a> CodeSnippet<'a> {
             let mut end_col = self.loc.end.col_byte;
 
             let line = grab_line(self.source, self.loc.start.byte);
-            let rebuilt_line = rebuild_line(line, &mut start_col, &mut end_col);
+            let rebuilt_line = replace_tabs(line, &mut start_col, &mut end_col);
+            // Adjust for nonstandard character widths
+            let start_col = rebuilt_line[0..start_col].width();
+            let end_col = rebuilt_line[0..end_col].width();
 
             buffer.push(ColorString::from_str(&rebuilt_line), Some(options.divider));
             let prefix = line_prefix(self.loc.end.line, self.loc.end.col, options);

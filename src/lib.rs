@@ -8,6 +8,7 @@ pub mod format;
 pub mod macros;
 pub mod parser_prims;
 pub mod parser_trait;
+#[cfg(feature = "pretty")]
 pub mod pretty;
 pub mod repeating;
 pub mod tuple;
@@ -74,6 +75,7 @@ where
 }
 
 /// Runs a basic REPL for parsers.
+#[cfg(feature = "pretty")]
 pub fn repl<O, C, P>(mut p: P) -> !
 where
     P: Sized + for<'a> Parser<'a, C, Output = O>,

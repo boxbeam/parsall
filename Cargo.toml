@@ -3,4 +3,9 @@ name = "parsall"
 version = "0.1.0"
 edition = "2024"
 
+[features]
+default = ["pretty"]
+pretty = ["dep:unicode-width"]
+
 [dependencies]
+unicode-width = {version = "0.2.3", optional = true}
