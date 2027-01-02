@@ -75,6 +75,7 @@ where
 }
 
 /// Runs a basic REPL for parsers.
+/// Enable `miniline` feature for a more featureful REPL.
 pub fn repl<O, C, P>(mut p: P) -> !
 where
     P: Sized + for<'a> Parser<'a, C, Output = O>,
